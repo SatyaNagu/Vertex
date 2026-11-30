@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- Vertex: a tick built from three flat low-poly facets, on the app's night colour. -->
+  <rect x="24" y="24" width="976" height="976" rx="212" fill="#15121c"/>
+  <polygon points="234,527 322,439 439,556 439,746" fill="#ff7397"/>
+  <polygon points="439,556 702,278 790,366 439,746" fill="#ff4f7b"/>
+  <polygon points="439,556 570,417 439,746" fill="#d9335f"/>
+</svg>

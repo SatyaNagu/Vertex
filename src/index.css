@@ -1,0 +1,281 @@
+@import "tailwindcss";
+
+:root {
+  /* A plum-tinted night, not a neutral black */
+  --night: #15121c;
+  --plum-2: #2b233d;
+  --line: #3a3150;
+  --text: #f3effb;
+  --muted: #a69dbc;
+
+  --lilac: #b4a5ff;
+  /* Rose is the heart's colour. Vertex orange is the 3D editor's selection colour: it marks focus. */
+  --rose: #ff4f7b;
+  --vertex: #ffa24a;
+  /* The colour of today's object; the app sets it. */
+  --accent: var(--rose);
+
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-display: "Gabarito Variable", "Figtree Variable", system-ui, sans-serif;
+  --font-sans: "Figtree Variable", system-ui, "Segoe UI", sans-serif;
+
+  --color-night: var(--night);
+  --color-plum-2: var(--plum-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-lilac: var(--lilac);
+  --color-rose: var(--rose);
+  --color-vertex: var(--vertex);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    background: var(--night);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  /* Selection outline, borrowed from the 3D viewport */
+  :focus-visible {
+    outline: 2px solid var(--vertex);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--lilac);
+    color: var(--night);
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  kbd {
+    font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+    font-size: 11px;
+    line-height: 1;
+    padding: 4px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+/* The list sits on solid night; the viewport shows through beside (or above) it */
+.scrim {
+  background: linear-gradient(to bottom, transparent 22%, var(--night) 43%);
+}
+@media (min-width: 768px) {
+  .scrim {
+    background: linear-gradient(to right, var(--night) 0%, var(--night) 30%, transparent 58%);
+  }
+}
+
+/* Long lists fade out instead of being cut */
+.tasklist {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent 100%);
+  /* The fade already says there is more below; a scrollbar here would float over the viewport. */
+  scrollbar-width: none;
+}
+
+/* Anything pressable answers the press */
+.press {
+  transition:
+    transform 140ms var(--ease-out-strong),
+    color 150ms ease;
+}
+.press:active {
+  transform: scale(0.94);
+}
+
+.row {
+  transition: background-color 150ms ease;
+}
+.row-x {
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    transform 140ms var(--ease-out-strong),
+    color 150ms ease;
+}
+.row:focus-within .row-x {
+  opacity: 1;
+}
+.row:focus-within {
+  background: rgb(255 255 255 / 0.04);
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: rgb(255 255 255 / 0.04);
+  }
+  .row:hover .row-x {
+    opacity: 1;
+  }
+  .row:hover .check {
+    border-color: var(--accent);
+  }
+}
+@media (hover: none) {
+  .row-x {
+    opacity: 0.7;
+  }
+}
+
+/* The check: a ring that fills with the heart's colour */
+.check {
+  width: 23px;
+  height: 23px;
+  border-radius: 999px;
+  border: 2px solid #72688c;
+  color: var(--night);
+  transition:
+    transform 140ms var(--ease-out-strong),
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+[data-done="true"] .check {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.tick path {
+  stroke-dasharray: 18;
+  stroke-dashoffset: 18;
+  transition: stroke-dashoffset 220ms var(--ease-out-strong);
+}
+[data-done="true"] .tick path {
+  stroke-dashoffset: 0;
+}
+
+/* A finished task breaks into shards on their way into the object */
+.shard {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+  will-change: transform, opacity;
+  /* The glow sits on the wrapper: a clip-path would cut it off the face itself. */
+  filter: drop-shadow(0 0 6px var(--accent));
+}
+.shard > div {
+  margin: -6px 0 0 -6px;
+  background: var(--accent);
+}
+
+/* The object menu grows out of its button */
+.menu {
+  z-index: 40;
+  padding: 6px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: #201a2c;
+  box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.75);
+  transform-origin: top right;
+  transition:
+    opacity 140ms ease,
+    transform 160ms var(--ease-out-strong);
+}
+@starting-style {
+  .menu {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+.menu-item {
+  display: flex;
+  width: 100%;
+  height: 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-align: left;
+  transition: background-color 120ms ease;
+}
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+}
+
+/* A tick box in the list's own style */
+.tickbox {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 2px solid #72688c;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.tickbox:checked {
+  border-color: var(--accent);
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5l3 3 6-7' stroke='%2315121c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+}
+
+/* History slides in from the side it lives on */
+.panel {
+  transition:
+    opacity 180ms ease,
+    transform 240ms var(--ease-out-strong);
+}
+@starting-style {
+  .panel {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+/* Toast enters from the edge it leaves by */
+.toast {
+  transition:
+    opacity 200ms ease,
+    transform 260ms var(--ease-out-strong);
+}
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active {
+    transform: none;
+  }
+  .toast,
+  .menu,
+  .panel {
+    transform: none !important;
+  }
+}
