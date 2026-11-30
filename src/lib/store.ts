@@ -24,6 +24,8 @@ export interface State {
   muted: boolean;
   /** Whether the on-screen controls (object picker, History, key hints) are showing. */
   controls: boolean;
+  /** Smart hide: go to the tray when minimised or when another window comes in front. */
+  smartHide: boolean;
   history: Batch[];
 }
 
@@ -42,6 +44,7 @@ export type Action =
   | { type: "setSmart"; smart: boolean }
   | { type: "mute"; muted: boolean }
   | { type: "setControls"; controls: boolean }
+  | { type: "setSmartHide"; smartHide: boolean }
   | { type: "clearHistory" }
   /** Undo: put tasks, history and object back exactly as they were. */
   | { type: "rewind"; tasks: Task[]; history: Batch[]; objectId: string };
@@ -86,6 +89,7 @@ const DEFAULTS: Omit<State, "tasks"> = {
   smart: true,
   muted: false,
   controls: true,
+  smartHide: true,
   history: [],
 };
 
@@ -181,6 +185,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, muted: action.muted };
     case "setControls":
       return { ...state, controls: action.controls };
+    case "setSmartHide":
+      return { ...state, smartHide: action.smartHide };
     case "clearHistory":
       return { ...state, history: [] };
     case "rewind":
@@ -210,6 +216,7 @@ function load(): State {
           smart: saved.smart ?? DEFAULTS.smart,
           muted: saved.muted ?? DEFAULTS.muted,
           controls: saved.controls ?? DEFAULTS.controls,
+          smartHide: saved.smartHide ?? DEFAULTS.smartHide,
           history: Array.isArray(saved.history) ? saved.history : [],
         };
       }

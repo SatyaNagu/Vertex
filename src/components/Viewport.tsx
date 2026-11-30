@@ -274,6 +274,9 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
     let raf = 0;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      // Draw about 60 times a second at most, however fast the screen refreshes,
+      // and half that while another window has the focus.
+      if (now - last < (document.hasFocus() ? 12.6 : 31)) return;
       const elapsed = (now - last) / 1000;
       const dt = Math.min(0.05, elapsed);
       last = now;
@@ -377,6 +380,8 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
       [axisMatX, axisMatY, glowMat, dustMat, burstMat, gridMat].forEach((m) => m.dispose());
       glowTex.dispose();
       renderer.dispose();
+      // Give the graphics memory back now rather than whenever the browser gets round to it.
+      renderer.forceContextLoss();
       canvas.remove();
     };
   }, []);

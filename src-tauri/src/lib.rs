@@ -1,3 +1,11 @@
+use std::{
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
+    time::{Duration, Instant},
+};
+
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -9,11 +17,84 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutSt
 /// Passed by the "Start with Windows" entry, so a login launch stays in the tray.
 const HIDDEN_FLAG: &str = "--hidden";
 
+/// Tell the browser engine whether anyone can see the page.
+///
+/// Hiding a window does not tell the page it is hidden: left alone, it keeps
+/// drawing the 3D scene at full speed in the background. Marking it invisible
+/// stops that (the page then takes its scene down), and the low memory target
+/// lets the engine hand memory back while the app sits in the tray.
+#[cfg(windows)]
+fn set_asleep(window: &tauri::WebviewWindow, asleep: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+        COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+
+    let _ = window.with_webview(move |webview| unsafe {
+        let controller = webview.controller();
+        let _ = controller.SetIsVisible(!asleep);
+        if let Ok(core) = controller.CoreWebView2() {
+            if let Ok(core) = core.cast::<ICoreWebView2_19>() {
+                let _ = core.SetMemoryUsageTargetLevel(if asleep {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
+                } else {
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL
+                });
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn set_asleep(_window: &tauri::WebviewWindow, _asleep: bool) {}
+
 fn show(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        set_asleep(&window, false);
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+    }
+}
+
+fn hide(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.hide();
+        set_asleep(&window, true);
+    }
+}
+
+/// When the window last hid itself because it was minimised or lost focus.
+struct AutoHidden(Mutex<Option<Instant>>);
+
+/// When the window last gained focus, while it still has it.
+struct FocusedSince(Mutex<Option<Instant>>);
+
+/// The Smart hide setting. The page owns it and tells us whenever it changes.
+struct SmartHide(AtomicBool);
+
+#[tauri::command]
+fn set_smart_hide(state: tauri::State<SmartHide>, enabled: bool) {
+    state.0.store(enabled, Ordering::Relaxed);
+}
+
+/// The window was minimised, or another window came in front of it: send it to
+/// the tray, exactly as F8 would.
+fn auto_hide(app: &AppHandle) {
+    // With Smart hide off, the window behaves like any other: it stays where you put it.
+    if !app.state::<SmartHide>().0.load(Ordering::Relaxed) {
+        return;
+    }
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if !window.is_visible().unwrap_or(false) {
+        return;
+    }
+    hide(app);
+    if let Ok(mut at) = app.state::<AutoHidden>().0.lock() {
+        *at = Some(Instant::now());
     }
 }
 
@@ -27,8 +108,19 @@ fn toggle(app: &AppHandle) {
         && window.is_focused().unwrap_or(false)
         && !window.is_minimized().unwrap_or(false);
     if in_front {
-        let _ = window.hide();
-    } else {
+        hide(app);
+        return;
+    }
+    // Clicking the tray icon takes focus away first, which already hid the
+    // window. That same click must not bring it straight back.
+    let just_hidden = app
+        .state::<AutoHidden>()
+        .0
+        .lock()
+        .ok()
+        .and_then(|at| *at)
+        .is_some_and(|at| at.elapsed() < Duration::from_millis(400));
+    if !just_hidden {
         show(app);
     }
 }
@@ -39,6 +131,10 @@ pub fn run() {
     let hotkey = Shortcut::new(None, Code::F8);
 
     tauri::Builder::default()
+        .manage(AutoHidden(Mutex::new(None)))
+        .manage(FocusedSince(Mutex::new(None)))
+        .manage(SmartHide(AtomicBool::new(true)))
+        .invoke_handler(tauri::generate_handler![set_smart_hide])
         // Starting the app a second time just brings the running one forward.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
         .plugin(tauri_plugin_autostart::init(
@@ -109,17 +205,47 @@ pub fn run() {
                 .build(app)?;
 
             // The window is created hidden; show it unless Windows started us at login.
-            if !std::env::args().any(|arg| arg == HIDDEN_FLAG) {
+            if std::env::args().any(|arg| arg == HIDDEN_FLAG) {
+                hide(app.handle());
+            } else {
                 show(app.handle());
             }
             Ok(())
         })
-        // Closing the window only hides it: the app keeps running in the tray.
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+        .on_window_event(|window, event| match event {
+            // Closing the window only hides it: the app keeps running in the tray.
+            WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                let _ = window.hide();
+                hide(window.app_handle());
             }
+            WindowEvent::Focused(true) => {
+                if let Ok(mut since) = window.state::<FocusedSince>().0.lock() {
+                    *since = Some(Instant::now());
+                }
+            }
+            // Another window came in front: go back to the tray. Only when this
+            // window had really been in use; a flicker of focus while it is
+            // being opened must not hide it again.
+            WindowEvent::Focused(false) => {
+                let was_in_use = window
+                    .state::<FocusedSince>()
+                    .0
+                    .lock()
+                    .ok()
+                    .and_then(|mut since| since.take())
+                    .is_some_and(|since| since.elapsed() >= Duration::from_millis(300));
+                if was_in_use || window.is_minimized().unwrap_or(false) {
+                    auto_hide(window.app_handle());
+                }
+            }
+            // Minimised: the tray is where it belongs, not the taskbar. Windows
+            // reports a minimise as a move (and sometimes a resize).
+            WindowEvent::Moved(_) | WindowEvent::Resized(_)
+                if window.is_minimized().unwrap_or(false) =>
+            {
+                auto_hide(window.app_handle());
+            }
+            _ => {}
         })
         .run(tauri::generate_context!())
         .expect("error while running Vertex");

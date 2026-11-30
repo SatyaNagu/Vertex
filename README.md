@@ -9,7 +9,7 @@
 Every task you tick breaks into shards, flies into a low-poly model and fills it in.
 Finish the list and the model comes alive.
 
-[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/latest) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide)
+[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/latest) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
 
 <img src="docs/hero.png" alt="Vertex: a task list beside a wireframe heart that is half filled in" />
 
@@ -41,6 +41,8 @@ It lives in the system tray. Closing the window only hides it, and one key bring
 - **History.** Every finished list is saved with its date and time.
 - **Keyboard first.** Add, move through, tick and remove tasks without touching the mouse.
 - **Always there.** Runs in the tray, shows and hides with `F8`, and can start with Windows.
+- **Smart hide.** Goes back to the tray by itself when you minimise it or switch to another window.
+- **Light in the background.** While hidden, the 3D scene is shut down completely and the app uses no CPU.
 - **Private.** Everything is stored on your computer. Nothing is sent anywhere.
 
 ## The objects
@@ -65,7 +67,7 @@ It lives in the system tray. Closing the window only hides it, and one key bring
 
 ## Download and install
 
-1. Open the [**latest release**](https://github.com/SatyaNagu/Vertex/releases/latest) and download the file ending in `_x64-setup.exe` (about 2 MB). Direct link for this version: [Vertex_0.1.0_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.0/Vertex_0.1.0_x64-setup.exe).
+1. Open the [**latest release**](https://github.com/SatyaNagu/Vertex/releases/latest) and download the file ending in `_x64-setup.exe` (about 2 MB). Direct link for this version: [Vertex_0.1.1_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.1/Vertex_0.1.1_x64-setup.exe).
 2. Run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice. Choose **More info**, then **Run anyway**.
 3. Open Vertex from the Start menu.
 
@@ -117,6 +119,12 @@ Vertex keeps running when you close its window. Look for the tick icon in the sy
 - **Right-click** it for **Show Vertex**, **Start with Windows** and **Quit Vertex**. Quit is the only thing that actually closes the app.
 
 While Vertex is running, `F8` belongs to it and will not reach other programs.
+
+### Smart hide
+
+With **Smart hide** ticked (in the object menu, under Smart choice), Vertex sends itself to the tray whenever you minimise it or another window comes in front of it. That keeps it out of the way and costs nothing: a hidden Vertex uses no CPU.
+
+Untick it if you want Vertex to stay open beside your other windows. It then behaves like any normal window and only hides when you close it or press `F8`.
 
 ### Keyboard shortcuts
 

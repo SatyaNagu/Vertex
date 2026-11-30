@@ -39,9 +39,12 @@ interface Props {
   smart: boolean;
   onPick: (id: string) => void;
   onSmart: (smart: boolean) => void;
+  /** Smart hide only exists in the desktop app; leave these out elsewhere. */
+  smartHide?: boolean;
+  onSmartHide?: (smartHide: boolean) => void;
 }
 
-export function ObjectMenu({ objectId, smart, onPick, onSmart }: Props) {
+export function ObjectMenu({ objectId, smart, onPick, onSmart, smartHide, onSmartHide }: Props) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -133,6 +136,22 @@ export function ObjectMenu({ objectId, smart, onPick, onSmart }: Props) {
               </span>
             </span>
           </label>
+          {onSmartHide && (
+            <label className="menu-item !h-auto cursor-pointer !items-start py-2.5">
+              <input
+                type="checkbox"
+                checked={smartHide ?? false}
+                onChange={(e) => onSmartHide(e.target.checked)}
+                className="tickbox mt-[2px] flex-none"
+              />
+              <span>
+                <span className="block">Smart hide</span>
+                <span className="mt-0.5 block text-[12.5px] font-normal leading-snug text-muted">
+                  Go to the tray when you minimise the window or switch to another one.
+                </span>
+              </span>
+            </label>
+          )}
         </div>
       )}
     </div>

@@ -51,12 +51,6 @@ jobs:
 
             **Requires:** Windows 10 or 11, 64-bit.
 
-            **In this version**
-            - One screen: a task list beside a live 3D viewport
-            - Seven low-poly objects that fill in as you finish tasks, each with its own action and sound when full
-            - Finished lists clear themselves and are kept in History
-            - Smart choice: a different object every launch and every finished list
-            - Runs in the system tray; `F8` shows and hides it from anywhere
-            - Everything is stored on your computer
+            **What changed:** see the [changelog](https://github.com/SatyaNagu/Vertex/blob/main/CHANGELOG.md).
 
-            See the [README](https://github.com/SatyaNagu/Vertex#readme) for the user guide and keyboard shortcuts.
+            **How to use it:** see the [README](https://github.com/SatyaNagu/Vertex#readme) for the user guide and keyboard shortcuts.

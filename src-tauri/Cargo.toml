@@ -1,6 +1,6 @@
 [package]
 name = "vertex"
-version = "0.1.0"
+version = "0.1.1"
 description = "A to-do list that fills a 3D object as you finish tasks"
 authors = ["SatyaNagu"]
 license = "MIT"
@@ -20,6 +20,12 @@ tauri = { version = "2.13.0", features = ["tray-icon"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-autostart = "2"
+
+# Direct access to the WebView2 engine, to put it to sleep while the window is hidden.
+# These versions match the ones Tauri itself uses.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
 
 [profile.release]
 codegen-units = 1

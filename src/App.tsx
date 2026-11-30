@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, Reorder } from "motion/react";
 import { History, Plus } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
 import { ordered, otherObject, useStore, useToday, type Task } from "./lib/store";
 import { flyShards } from "./lib/shards";
 import {
@@ -53,6 +54,34 @@ export default function App() {
   }, [accent]);
 
   useEffect(() => setMuted(state.muted), [state.muted]);
+
+  // The desktop shell does the hiding, so it has to know the Smart hide setting.
+  useEffect(() => {
+    if (IN_DESKTOP_APP) void invoke("set_smart_hide", { enabled: state.smartHide }).catch(() => {});
+  }, [state.smartHide]);
+
+  // While the window is hidden the 3D scene is taken down completely, so the app
+  // costs next to nothing in the tray. It is rebuilt the moment the window shows.
+  const [awake, setAwake] = useState(() => !document.hidden);
+  useEffect(() => {
+    const sync = () => setAwake(!document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, []);
+  // Some hosts make a page visible again without announcing it. While asleep,
+  // look once a second so the scene can never stay switched off on a visible page.
+  useEffect(() => {
+    if (awake) return;
+    const id = window.setInterval(() => !document.hidden && setAwake(true), 1000);
+    return () => window.clearInterval(id);
+  }, [awake]);
 
   // Browsers only start audio from a click or key press, so wake it on the first one.
   useEffect(() => {
@@ -242,7 +271,9 @@ export default function App() {
               "radial-gradient(42% 44% at 50% 47%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 100%)",
           }}
         />
-        <Viewport ref={viewRef} objectId={object.id} progress={progress} onCue={playCue} onFull={setAmbient} />
+        {awake && (
+          <Viewport ref={viewRef} objectId={object.id} progress={progress} onCue={playCue} onFull={setAmbient} />
+        )}
 
         {controls && (
           <div className="absolute right-5 top-5 z-20 flex items-center gap-2 sm:right-7 sm:top-6">
@@ -260,6 +291,10 @@ export default function App() {
               smart={state.smart}
               onPick={(id) => dispatch({ type: "setObject", id })}
               onSmart={(smart) => dispatch({ type: "setSmart", smart })}
+              smartHide={IN_DESKTOP_APP ? state.smartHide : undefined}
+              onSmartHide={
+                IN_DESKTOP_APP ? (smartHide) => dispatch({ type: "setSmartHide", smartHide }) : undefined
+              }
             />
           </div>
         )}
