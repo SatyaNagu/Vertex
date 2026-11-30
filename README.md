@@ -9,7 +9,7 @@
 Every task you tick breaks into shards, flies into a low-poly model and fills it in.
 Finish the list and the model comes alive.
 
-[**Download for Windows**](https://github.com/SatyaNagu/Vertex/raw/main/installer/Vertex_0.1.0_x64-setup.exe) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide)
+[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/latest) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide)
 
 <img src="docs/hero.png" alt="Vertex: a task list beside a wireframe heart that is half filled in" />
 
@@ -65,7 +65,7 @@ It lives in the system tray. Closing the window only hides it, and one key bring
 
 ## Download and install
 
-1. Download [**Vertex_0.1.0_x64-setup.exe**](https://github.com/SatyaNagu/Vertex/raw/main/installer/Vertex_0.1.0_x64-setup.exe) (about 2 MB).
+1. Open the [**latest release**](https://github.com/SatyaNagu/Vertex/releases/latest) and download the file ending in `_x64-setup.exe` (about 2 MB). Direct link for this version: [Vertex_0.1.0_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.0/Vertex_0.1.0_x64-setup.exe).
 2. Run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice. Choose **More info**, then **Run anyway**.
 3. Open Vertex from the Start menu.
 
@@ -178,6 +178,17 @@ npm run tauri build
 
 The installer is written to `src-tauri/target/release/bundle/nsis/`.
 
+### Publishing a release
+
+Releases build themselves. Push a version tag and GitHub builds the Windows installer from source and attaches it to a new release:
+
+```bash
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first, so the installer carries the same number.
+
 ## Project layout
 
 ```text
@@ -201,7 +212,8 @@ src-tauri/
   tauri.conf.json         window and bundle settings
   icons/                  the app icon in every size
 docs/                     pictures and the demo used on this page
-installer/                the Windows installer
+.github/workflows/
+  release.yml             builds and publishes the installer when a version tag is pushed
 ```
 
 ## Credits
