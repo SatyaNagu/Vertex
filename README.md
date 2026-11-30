@@ -207,3 +207,7 @@ installer/                the Windows installer
 ## Credits
 
 Designed and built by [**SatyaNagu**](https://github.com/SatyaNagu).
+
+## Licence
+
+Released under the [MIT Licence](LICENSE). You are free to use, change and share it, as long as the copyright notice stays with it.

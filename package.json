@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "A to-do list that fills a 3D object as you finish tasks",
   "author": "SatyaNagu",
+  "license": "MIT",
   "repository": "github:SatyaNagu/Vertex",
   "type": "module",
   "scripts": {
