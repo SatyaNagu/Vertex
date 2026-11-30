@@ -1,0 +1,62 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds the Windows installer from source
+# and publishes it as a GitHub Release.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Build and publish for Windows
+    runs-on: windows-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the app and create the release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Vertex ${{ github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          releaseBody: |
+            A to-do list that builds a 3D object as you finish your tasks.
+
+            **Install:** download `Vertex_*_x64-setup.exe` below and run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice: choose **More info**, then **Run anyway**.
+
+            **Requires:** Windows 10 or 11, 64-bit.
+
+            **In this version**
+            - One screen: a task list beside a live 3D viewport
+            - Seven low-poly objects that fill in as you finish tasks, each with its own action and sound when full
+            - Finished lists clear themselves and are kept in History
+            - Smart choice: a different object every launch and every finished list
+            - Runs in the system tray; `F8` shows and hides it from anywhere
+            - Everything is stored on your computer
+
+            See the [README](https://github.com/SatyaNagu/Vertex#readme) for the user guide and keyboard shortcuts.
