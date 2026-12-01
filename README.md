@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
 
 <img src="src-tauri/icons/128x128@2x.png" width="112" alt="Vertex logo: a faceted tick" />
 
@@ -16,7 +16,7 @@ Finish the list and the model comes alive. Beside it, a node graph for planning 
 
 **Version 1.0 is out.** Vertex runs on Windows and Mac, with [Ideas](#ideas), a planner drawn as a node graph, beside the task list.
 
-[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_x64_en-US.msi) Â· [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_universal.dmg) Â· [Watch the demo](docs/demo.mp4) Â· [User guide](#user-guide) Â· [Changelog](CHANGELOG.md)
+[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_x64_en-US.msi) · [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_universal.dmg) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
 
 <img src="docs/hero.png" alt="Vertex: a task list beside a wireframe heart that is half filled in" />
 
@@ -32,11 +32,11 @@ Finish the list and the model comes alive. Beside it, a node graph for planning 
 
 | Version | Windows | Mac | What it brought |
 | --- | :---: | :---: | --- |
-| [1.0.0](https://github.com/SatyaNagu/Vertex/releases/tag/v1.0.0) | âœ“ | âœ“ | A new Windows installer (`.msi`), without the helper file that antivirus programs were flagging |
-| [0.2.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.2.0) | âœ“ | âœ“ | The Mac version and Ideas |
-| [0.1.2](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.2) | âœ“ | | Mac support in the code, and a build check for both platforms on every change |
-| [0.1.1](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.1) | âœ“ | | Smart hide, no CPU use while hidden, a bigger window |
-| [0.1.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.0) | âœ“ | | First release |
+| [1.0.0](https://github.com/SatyaNagu/Vertex/releases/tag/v1.0.0) | ✓ | ✓ | A new Windows installer (`.msi`), without the helper file that antivirus programs were flagging |
+| [0.2.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.2.0) | ✓ | ✓ | The Mac version and Ideas |
+| [0.1.2](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.2) | ✓ | | Mac support in the code, and a build check for both platforms on every change |
+| [0.1.1](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.1) | ✓ | | Smart hide, no CPU use while hidden, a bigger window |
+| [0.1.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.0) | ✓ | | First release |
 
 The full list of changes is in the [changelog](CHANGELOG.md).
 
@@ -114,7 +114,7 @@ Older versions are on the [Releases](https://github.com/SatyaNagu/Vertex/release
 3. Windows asks for permission to install, because Vertex is installed for everyone who uses the computer. Choose **Yes**.
 4. Open Vertex from the Start menu or the desktop shortcut.
 
-**Coming from 0.2.0 or earlier?** Those versions used a different installer, so remove the old one first: **Settings â†’ Apps â†’ Installed apps â†’ Vertex â†’ Uninstall**. Leave **Delete the application data** unticked and your tasks, ideas and History carry over. Then check that **Start with Windows** is still ticked on the tray icon, if you use it.
+**Coming from 0.2.0 or earlier?** Those versions used a different installer, so remove the old one first: **Settings → Apps → Installed apps → Vertex → Uninstall**. Leave **Delete the application data** unticked and your tasks, ideas and History carry over. Then check that **Start with Windows** is still ticked on the tray icon, if you use it.
 
 **Why the installer changed.** Up to 0.2.0 the Windows download was an `.exe` installer. The tool that builds it packs in a small helper file of its own, and in late 2026 several antivirus programs began flagging that file in every app built this way. It was never part of Vertex's own code, but a download that sets off a virus warning is not acceptable, so from 1.0.0 the Windows download is an `.msi`, which does not contain that file.
 
@@ -124,7 +124,7 @@ Requires Windows 10 or 11, 64-bit. Vertex uses Microsoft's WebView2, which is bu
 
 1. Download [Vertex_1.0.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_universal.dmg). It works on both Apple Silicon and Intel Macs.
 2. Open it and drag **Vertex** into **Applications**.
-3. Open Vertex. The app is not notarised by Apple, so the first time macOS will refuse to open it. Go to **System Settings â†’ Privacy & Security**, scroll down, and choose **Open Anyway**.
+3. Open Vertex. The app is not notarised by Apple, so the first time macOS will refuse to open it. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
 
 Requires macOS 12 or newer.
 
@@ -141,7 +141,7 @@ On a Mac the tray icon lives in the menu bar, the tray's login option is called 
 | Undo finishing | Click the ring again |
 | Rename a task | Click its text, edit, press `Enter` |
 | Reorder tasks | Hover a task and drag the grip on its right |
-| Delete a task | Hover it and click the Ã—, then **Undo** if you change your mind |
+| Delete a task | Hover it and click the ×, then **Undo** if you change your mind |
 
 When every task is ticked, the object performs for ten seconds. Then the list clears itself and is saved to History. A message with **Undo** brings it back. If you start typing a new task straight away, the old list is saved and cleared at once.
 
@@ -216,7 +216,7 @@ Untick it if you want Vertex to stay open beside your other windows. It then beh
 | --- | --- |
 | `N` or `/` | Jump to the new-task box |
 | `Enter` | Add the task you typed |
-| `â†“` `â†‘` | Move through the list (works even with nothing selected) |
+| `↓` `↑` | Move through the list (works even with nothing selected) |
 | `Space` | Tick or untick the selected task |
 | `Del` | Delete the selected task (`Backspace` on a Mac) |
 | `M` | Sound on or off |
