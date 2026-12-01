@@ -158,59 +158,6 @@
   background: var(--accent);
   border-color: var(--accent);
 }
-
-/* The tour. A task that ticks itself has a dashed ring; the next task to try
-   shows how underneath; and the control it is about pulses a few times. */
-.check[data-auto] {
-  border-style: dashed;
-}
-[data-done="true"] .check[data-auto] {
-  border-style: solid;
-}
-.quest-note {
-  max-width: 46ch;
-  margin-top: 6px;
-  padding-bottom: 3px;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--muted);
-  text-wrap: pretty;
-  transition:
-    opacity 320ms ease 120ms,
-    translate 320ms var(--ease-out-strong) 120ms;
-}
-@starting-style {
-  .quest-note {
-    opacity: 0;
-    translate: 0 -5px;
-  }
-}
-.quest-note kbd {
-  margin: 0 1px;
-  padding: 3px 5px;
-  color: var(--text);
-}
-[data-beacon] {
-  animation: beacon 1.7s ease-out 900ms 8;
-}
-@keyframes beacon {
-  from {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent);
-  }
-  to {
-    box-shadow: 0 0 0 15px transparent;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-beacon] {
-    animation: none;
-    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
-    outline-offset: 3px;
-  }
-  .quest-note {
-    transition: none;
-  }
-}
 .tick path {
   stroke-dasharray: 18;
   stroke-dashoffset: 18;

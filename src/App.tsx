@@ -4,7 +4,6 @@ import { History, Lightbulb, ListChecks, Plus } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { IN_DESKTOP_APP, IS_MAC } from "./lib/env";
 import { ordered, otherObject, useStore, useToday, type Task } from "./lib/store";
-import { questIsAuto, questNote, type Quest } from "./lib/tour";
 import { flyShards } from "./lib/shards";
 import {
   audioState,
@@ -46,16 +45,6 @@ export default function App() {
   const allDone = total > 0 && done === total;
   const dismissToast = useCallback(() => setToast(null), []);
 
-  // The tour is a list of tasks that each ask you to try one thing. The next one
-  // still to try shows how, and the control it is about draws the eye.
-  const next = tasks.find((t) => t.quest && !t.done);
-  const pointer = next?.quest ?? null;
-  // Called when one of those things has just been done: its task ticks itself,
-  // a moment later so the thing itself is seen first.
-  const questRef = useRef<(name: Quest) => void>(() => {});
-  const tried = useCallback((name: Quest, after = 500) => {
-    window.setTimeout(() => questRef.current(name), after);
-  }, []);
   const closeHistory = useCallback(() => setHistoryOpen(false), []);
 
   const object = OBJECTS.find((o) => o.id === state.objectId) ?? OBJECTS[0];
@@ -96,26 +85,6 @@ export default function App() {
     const id = window.setInterval(() => !document.hidden && setAwake(true), 1000);
     return () => window.clearInterval(id);
   }, [awake]);
-  // Tour: the window went away and came back.
-  const everAwake = useRef(false);
-  const wentAway = useRef(false);
-  useEffect(() => {
-    if (!awake) {
-      if (everAwake.current) wentAway.current = true;
-      return;
-    }
-    everAwake.current = true;
-    if (!wentAway.current) return;
-    wentAway.current = false;
-    tried("hide", 900);
-  }, [awake, tried]);
-  // Tour: been to Ideas and come back.
-  const lastMode = useRef(mode);
-  useEffect(() => {
-    if (lastMode.current === "ideas" && mode === "tasks") tried("ideas", 900);
-    lastMode.current = mode;
-  }, [mode, tried]);
-
   // Browsers only start audio from a click or key press, so wake it on the first one.
   useEffect(() => {
     window.addEventListener("pointerdown", unlockAudio);
@@ -137,14 +106,11 @@ export default function App() {
   const held = useRef(false);
   const finishList = () => {
     const before = { tasks: state.tasks, history: state.history, objectId: state.objectId };
-    const wasTour = state.tasks.some((t) => t.quest === "finish" && t.done);
     dispatch({ type: "archiveDone" });
     if (state.smart) dispatch({ type: "setObject", id: otherObject(state.objectId) });
     setToast({
       id: Date.now(),
-      message: wasTour
-        ? "That was the tour. The list is in History now, behind the clock."
-        : "List finished and saved to History",
+      message: "List finished and saved to History",
       actionLabel: "Undo",
       onAction: () => {
         held.current = true; // brought back on purpose: leave it until something changes
@@ -175,10 +141,7 @@ export default function App() {
       if (e.ctrlKey && e.shiftKey && e.code === "Space") {
         e.preventDefault();
         dispatch({ type: "setControls", controls: !controls });
-        if (!controls) {
-          setToast(null); // the "controls hidden" message has done its job
-          tried("controls", 450);
-        }
+        if (!controls) setToast(null); // the "controls hidden" message has done its job
         if (controls) {
           setHistoryOpen(false);
           setToast({ id: Date.now(), message: "Controls hidden. Ctrl+Shift+Space brings them back." });
@@ -201,7 +164,6 @@ export default function App() {
         inputRef.current?.focus();
       } else if (e.key === "m" || e.key === "M") {
         dispatch({ type: "mute", muted: !muted });
-        if (muted) tried("sound", 400);
         setToast({ id: Date.now(), message: muted ? "Sound on" : "Sound off" });
       } else if (mode === "tasks" && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         // Nothing selected yet: start from the top (or the bottom, going up).
@@ -215,9 +177,9 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [muted, controls, mode, dispatch, tried]);
+  }, [muted, controls, mode, dispatch]);
 
-  const toggle = (task: Task, row: HTMLElement | null, checkbox: HTMLElement | null) => {
+  const toggle = (task: Task, row: HTMLElement, checkbox: HTMLElement) => {
     dispatch({ type: "toggle", id: task.id });
     if (task.done) return;
     playComplete();
@@ -230,19 +192,11 @@ export default function App() {
       else playLand(done);
     };
     const view = viewportRef.current?.getBoundingClientRect();
-    if (!view || !row || !checkbox || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!view || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       land();
       return;
     }
     flyShards(row, checkbox, { x: view.left + view.width / 2, y: view.top + view.height * 0.47 }, land);
-  };
-
-  // A tour task ticks itself exactly as if its ring had been clicked.
-  questRef.current = (name) => {
-    const task = state.tasks.find((t) => t.quest === name && !t.done);
-    if (!task) return;
-    const row = document.querySelector<HTMLElement>(`li[data-task="${task.id}"]`);
-    toggle(task, row, row?.querySelector<HTMLElement>('[role="checkbox"]') ?? null);
   };
 
   const remove = (task: Task) => {
@@ -275,7 +229,6 @@ export default function App() {
     dispatch({ type: "add", title });
     setTitle("");
     playAdd();
-    tried("add", 650);
   };
 
   // Arrow keys walk the list, Space ticks a task (it is a checkbox), Delete removes it.
@@ -353,15 +306,7 @@ export default function App() {
             <ObjectMenu
               objectId={object.id}
               smart={state.smart}
-              onPick={(id) => {
-                if (id !== object.id) tried("object", 450);
-                dispatch({ type: "setObject", id });
-              }}
-              beacon={pointer === "object"}
-              onTour={() => {
-                dispatch({ type: "startTour" });
-                setToast({ id: Date.now(), message: "The tour is back at the top of your list" });
-              }}
+              onPick={(id) => dispatch({ type: "setObject", id })}
               onSmart={(smart) => dispatch({ type: "setSmart", smart })}
               smartHide={IN_DESKTOP_APP ? state.smartHide : undefined}
               onSmartHide={
@@ -385,9 +330,7 @@ export default function App() {
           onSubmit={submit}
           className="mt-7 flex items-center gap-3 border-b border-line pb-3 transition-colors duration-150 has-[input:focus-visible]:border-vertex md:mt-9"
         >
-          <span data-beacon={pointer === "add" || undefined} className="grid flex-none place-items-center rounded-full">
-            <Plus aria-hidden className="size-5 text-muted" />
-          </span>
+          <Plus aria-hidden className="size-5 flex-none text-muted" />
           <label htmlFor="new-task" className="sr-only">
             Add a task
           </label>
@@ -444,9 +387,6 @@ export default function App() {
                     onToggle={(row, checkbox) => toggle(task, row, checkbox)}
                     onRename={(next) => dispatch({ type: "rename", id: task.id, title: next })}
                     onRemove={() => remove(task)}
-                    note={task.quest && next?.id === task.id ? questNote(task.quest) : undefined}
-                    auto={task.quest ? questIsAuto(task.quest) : false}
-                    beacon={next?.id === task.id && !!task.quest && !questIsAuto(task.quest)}
                   />
                 ))}
               </AnimatePresence>
@@ -509,7 +449,6 @@ export default function App() {
             type="button"
             role="tab"
             aria-selected={mode === "ideas"}
-            data-beacon={(mode === "tasks" && pointer === "ideas") || undefined}
             onClick={() => dispatch({ type: "setMode", mode: "ideas" })}
           >
             <Lightbulb aria-hidden className="size-4" />

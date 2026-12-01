@@ -1,6 +1,5 @@
 import { useEffect, useReducer, useState } from "react";
 import { OBJECTS } from "../three/objects";
-import { TOUR_IDEA, TOUR_IDEA_ID, tourSteps, type Quest } from "./tour";
 
 export interface Task {
   id: string;
@@ -8,8 +7,6 @@ export interface Task {
   done: boolean;
   createdAt: number;
   completedAt: number | null;
-  /** Set on the tasks of the tour: the thing this one asks you to try. */
-  quest?: Quest;
 }
 
 /** A finished list, kept so nothing you did is lost when the list clears. */
@@ -77,8 +74,6 @@ export type Action =
   | { type: "setSmartHide"; smartHide: boolean }
   | { type: "clearHistory" }
   | { type: "setMode"; mode: Mode }
-  /** Put the tour back at the top of the list, and its idea back in Ideas. */
-  | { type: "startTour" }
   | { type: "addIdea"; id: string; title?: string }
   | { type: "selectIdea"; id: string }
   | { type: "updateIdea"; id: string; patch: Partial<Pick<Idea, "title">> }
@@ -122,31 +117,6 @@ export function useToday(): string {
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 
-/** The tour: a first list in which every task asks you to try one thing. */
-function tourTasks(): Task[] {
-  const now = Date.now();
-  return tourSteps().map(({ quest, title }) => ({
-    id: uid(),
-    title,
-    done: false,
-    createdAt: now,
-    completedAt: null,
-    quest,
-  }));
-}
-
-/** The idea that teaches Ideas: its features are its own instructions. */
-function tourIdea(): Idea {
-  const features: Feature[] = [];
-  for (const branch of TOUR_IDEA.branches) {
-    const [text, kids] = typeof branch === "string" ? [branch, []] : branch;
-    const id = uid();
-    features.push({ id, text, done: false, parent: null });
-    for (const kid of kids) features.push({ id: uid(), text: kid, done: false, parent: id });
-  }
-  return { id: TOUR_IDEA_ID, title: TOUR_IDEA.title, color: IDEA_COLORS[4], features, createdAt: Date.now() };
-}
-
 const updateIdea = (state: State, id: string, change: (idea: Idea) => Idea): State => ({
   ...state,
   ideas: state.ideas.map((idea) => (idea.id === id ? change(idea) : idea)),
@@ -168,9 +138,9 @@ const DEFAULTS: Omit<State, "tasks" | "ideas" | "ideaId"> = {
   history: [],
 };
 
-/** A first install opens on the tour, and nothing else. */
+/** A first install starts empty. */
 function seed(): State {
-  return { ...DEFAULTS, ideas: [tourIdea()], ideaId: TOUR_IDEA_ID, tasks: tourTasks() };
+  return { ...DEFAULTS, ideas: [], ideaId: null, tasks: [] };
 }
 
 const HISTORY_LIMIT = 300;
@@ -249,20 +219,6 @@ function reducer(state: State, action: Action): State {
       return { ...state, history: [] };
     case "setMode":
       return { ...state, mode: action.mode };
-    case "startTour": {
-      const fresh = tourIdea();
-      const ideas = state.ideas.some((i) => i.id === TOUR_IDEA_ID)
-        ? state.ideas.map((i) => (i.id === TOUR_IDEA_ID ? fresh : i))
-        : [fresh, ...state.ideas];
-      return {
-        ...state,
-        mode: "tasks",
-        controls: true,
-        tasks: [...tourTasks(), ...state.tasks.filter((t) => !t.quest)],
-        ideas,
-        ideaId: TOUR_IDEA_ID,
-      };
-    }
     case "addIdea": {
       const idea: Idea = {
         id: action.id,
@@ -345,20 +301,24 @@ function load(): State {
       if (Array.isArray(saved.tasks)) {
         // Someone upgrading from a version without Ideas starts with none, rather
         // than having samples dropped in beside their real tasks.
+        // Version 0.2.0 had a tour made of tasks and one idea. It is gone, and so
+        // is anything it left in saved data.
         const ideas: Idea[] = Array.isArray(saved.ideas)
-          ? saved.ideas.map((idea) => ({
-              id: idea.id,
-              title: idea.title,
-              color: idea.color,
-              createdAt: idea.createdAt,
-              features: idea.features.map((f) => ({ ...f, parent: f.parent ?? null })),
-            }))
+          ? saved.ideas
+              .filter((idea) => !(idea.id === "tour" && idea.title === "Start here"))
+              .map((idea) => ({
+                id: idea.id,
+                title: idea.title,
+                color: idea.color,
+                createdAt: idea.createdAt,
+                features: idea.features.map((f) => ({ ...f, parent: f.parent ?? null })),
+              }))
           : [];
         state = {
           mode: saved.mode === "ideas" ? "ideas" : "tasks",
           ideas,
           ideaId: ideas.some((i) => i.id === saved.ideaId) ? saved.ideaId! : (ideas[0]?.id ?? null),
-          tasks: saved.tasks,
+          tasks: saved.tasks.filter((t) => !("quest" in t)),
           objectId: OBJECTS.some((o) => o.id === saved.objectId) ? saved.objectId! : DEFAULTS.objectId,
           smart: saved.smart ?? DEFAULTS.smart,
           muted: saved.muted ?? DEFAULTS.muted,
@@ -371,7 +331,7 @@ function load(): State {
   } catch {
     /* fall through to a first install */
   }
-  // A first install opens on the tour, with the heart.
+  // A first install opens on the heart.
   if (!state) return seed();
   // Smart choice: every launch opens on a different object.
   return state.smart ? { ...state, objectId: otherObject(state.objectId) } : state;
