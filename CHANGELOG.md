@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2
+
+- **macOS.** Vertex is now built for Mac as well, as one disk image that runs on Apple Silicon and Intel. On a Mac, clicking the Dock icon brings the window back, the tray option is called Open at login, and Backspace removes the selected task.
+- Every change is now test-built for both Windows and macOS before a release is made.
+
 ## 0.1.1
 
 - **Smart hide.** A new tick box in the object menu. When it is on, Vertex goes to the tray by itself when you minimise it or switch to another window. Turn it off to keep Vertex open beside your other windows.

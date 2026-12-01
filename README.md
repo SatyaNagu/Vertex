@@ -9,7 +9,7 @@
 Every task you tick breaks into shards, flies into a low-poly model and fills it in.
 Finish the list and the model comes alive.
 
-[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/latest) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
+[**Download for Windows or Mac**](https://github.com/SatyaNagu/Vertex/releases/latest) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
 
 <img src="docs/hero.png" alt="Vertex: a task list beside a wireframe heart that is half filled in" />
 
@@ -25,7 +25,7 @@ The same clip in better quality, as a video: [docs/demo.mp4](docs/demo.mp4)
 
 ## What it is
 
-Vertex is a small desktop app for Windows. One half of the window is a plain list. The other half is a dark 3D viewport, laid out like the one in a 3D editor: a grid floor, the two axis lines, and one object drawn as a wireframe with a dot on every vertex.
+Vertex is a small desktop app for Windows and macOS. One half of the window is a plain list. The other half is a dark 3D viewport, laid out like the one in a 3D editor: a grid floor, the two axis lines, and one object drawn as a wireframe with a dot on every vertex.
 
 The object is your progress. It starts empty, colours in from the ground up as you finish tasks, and does something of its own once it is full. A finished list then clears itself and is kept in History, so the page is ready for the next one.
 
@@ -67,12 +67,25 @@ It lives in the system tray. Closing the window only hides it, and one key bring
 
 ## Download and install
 
-1. Open the [**latest release**](https://github.com/SatyaNagu/Vertex/releases/latest) and download the file ending in `_x64-setup.exe` (about 2 MB). Direct link for this version: [Vertex_0.1.1_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.1/Vertex_0.1.1_x64-setup.exe).
+Everything is on the [**latest release**](https://github.com/SatyaNagu/Vertex/releases/latest) page.
+
+### Windows
+
+1. Download the file ending in `_x64-setup.exe` (about 2 MB).
 2. Run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice. Choose **More info**, then **Run anyway**.
 3. Open Vertex from the Start menu.
 
-**Requirements:** Windows 10 or 11, 64-bit. Vertex uses Microsoft's WebView2, which is built into Windows 11 and most up-to-date Windows 10 installs.
+Requires Windows 10 or 11, 64-bit. Vertex uses Microsoft's WebView2, which is built into Windows 11 and most up-to-date Windows 10 installs.
 
+### macOS
+
+1. Download the file ending in `_universal.dmg`. It works on both Apple Silicon and Intel Macs.
+2. Open it and drag **Vertex** into **Applications**.
+3. Open Vertex. The app is not notarised by Apple, so the first time macOS will refuse to open it. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
+
+Requires macOS 12 or newer.
+
+On a Mac the tray icon lives in the menu bar, the tray's login option is called **Open at login**, and `F8` usually needs the `fn` key held unless you have set the function keys to act as standard keys. The Mac build is produced automatically and has not been tested on real hardware by the author, so please [report](https://github.com/SatyaNagu/Vertex/issues) anything that misbehaves.
 ## User guide
 
 ### The list
