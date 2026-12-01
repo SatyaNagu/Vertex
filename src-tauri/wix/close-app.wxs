@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi" xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+  <Fragment>
+    <!--
+      Vertex lives in the tray, so it is nearly always running when an update or
+      an uninstall starts. Windows cannot replace a program that is running: the
+      old copy stays open and goes on being the one you get. So the installer
+      closes Vertex first: it asks politely, waits a few seconds, then ends it.
+    -->
+    <util:CloseApplication
+      Id="CloseRunningVertex"
+      Target="vertex.exe"
+      EndSessionMessage="yes"
+      Timeout="3"
+      TerminateProcess="0"
+      RebootPrompt="no" />
+
+    <!-- Something for the installer to refer to, so this file is included. -->
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="CloseRunningVertex" Guid="*">
+        <RegistryValue
+          Root="HKCU"
+          Key="Software\SatyaNagu\Vertex"
+          Name="Installer closes the app"
+          Type="integer"
+          Value="1"
+          KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>
