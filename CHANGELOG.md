@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- **Now on Mac.** This is the first release with a Mac download: one disk image that runs on Apple Silicon and Intel, macOS 12 or newer.
 - **Ideas.** A second workspace beside the task list, for planning what you want to build. Each idea is a node graph: the idea on the left, its features wired out of it, and features that branch into more features. Switch with the Tasks / Ideas control at the top, or `Alt` + `1` and `Alt` + `2`.
 - One idea is on screen at a time. The pill in the top-left corner lists them all and is where a new idea is named; `[` and `]` step through them.
 - Mark a feature as built and its wire keeps flowing. The ring on the idea counts what is built.
@@ -15,6 +16,7 @@
 
 - **macOS.** Vertex is now built for Mac as well, as one disk image that runs on Apple Silicon and Intel. On a Mac, clicking the Dock icon brings the window back, the tray option is called Open at login, and Backspace removes the selected task.
 - Every change is now test-built for both Windows and macOS before a release is made.
+- The Mac file for this version was never published, because no build machine was free. 0.2.0 is the first release with one.
 
 ## 0.1.1
 

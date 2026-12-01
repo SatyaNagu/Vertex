@@ -9,11 +9,35 @@
 Every task you tick breaks into shards, flies into a low-poly model and fills it in.
 Finish the list and the model comes alive. Beside it, a node graph for planning your ideas.
 
+[![Latest release](https://img.shields.io/github/v/release/SatyaNagu/Vertex?label=release&color=b4a5ff)](https://github.com/SatyaNagu/Vertex/releases/latest)
+[![Windows and macOS](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS-6cc4ff)](#download-and-install)
+[![Build check](https://github.com/SatyaNagu/Vertex/actions/workflows/build.yml/badge.svg)](https://github.com/SatyaNagu/Vertex/actions/workflows/build.yml)
+[![MIT licence](https://img.shields.io/github/license/SatyaNagu/Vertex?color=5fe3c0)](LICENSE)
+
+**New in 0.2.0: Vertex is now on Mac**, with [Ideas](#ideas), a planner drawn as a node graph, and [a tour](#the-tour) you do rather than read.
+
 [**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_x64-setup.exe) · [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_universal.dmg) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
 
 <img src="docs/hero.png" alt="Vertex: a task list beside a wireframe heart that is half filled in" />
 
 </div>
+
+## What's new
+
+**Version 0.2.0** is the biggest release so far.
+
+- **Vertex is on Mac.** This is the first release with a Mac download: one disk image that runs on both Apple Silicon and Intel Macs, macOS 12 or newer. Every release from here on ships for Windows and Mac together.
+- **Ideas.** A second workspace for the things you want to build. One idea at a time, drawn as a node graph with its features wired out of it.
+- **The tour.** A first install opens on a list that teaches the app by having you use it. Each task ticks itself when you have tried the thing it names.
+
+| Version | Windows | Mac | What it brought |
+| --- | :---: | :---: | --- |
+| [0.2.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.2.0) | ✓ | ✓ | The Mac version, Ideas, the tour |
+| [0.1.2](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.2) | ✓ | | Mac support in the code, and a build check for both platforms on every change |
+| [0.1.1](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.1) | ✓ | | Smart hide, no CPU use while hidden, a bigger window |
+| [0.1.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.0) | ✓ | | First release |
+
+The full list of changes is in the [changelog](CHANGELOG.md).
 
 ## Demo
 
@@ -31,7 +55,7 @@ The object is your progress. It starts empty, colours in from the ground up as y
 
 A second workspace, **Ideas**, is for the things you have not started yet. Each idea is drawn as a graph: the idea on the left, its features wired out of it, and features of those features branching further.
 
-It lives in the system tray. Closing the window only hides it, and one key brings it back from anywhere.
+It lives in the system tray, or the menu bar on a Mac. Closing the window only hides it, and one key brings it back from anywhere.
 
 <img src="docs/ideas.png" alt="The Ideas workspace: an idea called Pocket roguelike with eight feature nodes wired out of it, three of them built" />
 
@@ -46,7 +70,8 @@ It lives in the system tray. Closing the window only hides it, and one key bring
 - **Smart choice.** A different object every time you open the app or finish a list. Or pick one and keep it.
 - **History.** Every finished list is saved with its date and time.
 - **Keyboard first.** Add, move through, tick and remove tasks without touching the mouse.
-- **Always there.** Runs in the tray, shows and hides with `F8`, and can start with Windows.
+- **Windows and Mac.** The same app on both, and the Mac build is universal: one file for Apple Silicon and Intel.
+- **Always there.** Runs in the tray, shows and hides with `F8`, and can start when you log in.
 - **Smart hide.** Goes back to the tray by itself when you minimise it or switch to another window.
 - **Light in the background.** While hidden, the 3D scene is shut down completely and the app uses no CPU.
 - **Private.** Everything is stored on your computer. Nothing is sent anywhere.
@@ -73,14 +98,14 @@ It lives in the system tray. Closing the window only hides it, and one key bring
 
 ## Download and install
 
-Each release holds two separate files, one per platform.
+Each release holds two separate files, one per platform. Version 0.2.0 is the first with a Mac file; earlier versions are Windows only.
 
 | Platform | File | Works on |
 | --- | --- | --- |
 | **Windows** | [Vertex_0.2.0_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_x64-setup.exe) | Windows 10 and 11, 64-bit |
 | **macOS** | [Vertex_0.2.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
 
-Older versions are on the [Releases](https://github.com/SatyaNagu/Vertex/releases) page.
+Older versions are on the [Releases](https://github.com/SatyaNagu/Vertex/releases) page. That page also lists `Vertex_universal.app.tar.gz`, a packed copy of the Mac app that the build tool attaches by itself. You do not need it: the `.dmg` is the Mac download.
 
 ### Windows
 
@@ -99,6 +124,7 @@ Requires Windows 10 or 11, 64-bit. Vertex uses Microsoft's WebView2, which is bu
 Requires macOS 12 or newer.
 
 On a Mac the tray icon lives in the menu bar, the tray's login option is called **Open at login**, and `F8` usually needs the `fn` key held unless you have set the function keys to act as standard keys. The Mac build is produced automatically and has not been tested on real hardware by the author, so please [report](https://github.com/SatyaNagu/Vertex/issues) anything that misbehaves.
+
 ## User guide
 
 ### The tour
@@ -178,11 +204,12 @@ Ideas are saved on your computer with everything else. The 3D object is switched
 
 ### The tray
 
-Vertex keeps running when you close its window. Look for the tick icon in the system tray.
+Vertex keeps running when you close its window. Look for the tick icon in the system tray on Windows, or in the menu bar on a Mac.
 
 - **`F8`** shows the window from anywhere, and hides it again when it is in front.
 - **Left-click** the tray icon to do the same.
-- **Right-click** it for **Show Vertex**, **Start with Windows** and **Quit Vertex**. Quit is the only thing that actually closes the app.
+- **Right-click** it for **Show Vertex**, **Start with Windows** (**Open at login** on a Mac) and **Quit Vertex**. Quit is the only thing that actually closes the app.
+- On a Mac, clicking the Dock icon also brings the window back.
 
 While Vertex is running, `F8` belongs to it and will not reach other programs.
 
@@ -200,10 +227,10 @@ Untick it if you want Vertex to stay open beside your other windows. It then beh
 | `Enter` | Add the task you typed |
 | `↓` `↑` | Move through the list (works even with nothing selected) |
 | `Space` | Tick or untick the selected task |
-| `Del` | Delete the selected task |
+| `Del` | Delete the selected task (`Backspace` on a Mac) |
 | `M` | Sound on or off |
 | `Ctrl` + `Shift` + `Space` | Hide or show the on-screen controls |
-| `F8` | Show or hide the whole app, from anywhere |
+| `F8` | Show or hide the whole app, from anywhere (`fn` + `F8` on most Macs) |
 | `Esc` | Close a menu or panel, or leave the new-task box |
 | `Alt` + `1`, `Alt` + `2` | Switch to Tasks or Ideas |
 
@@ -241,10 +268,16 @@ A few things worth knowing about how it works:
 - **The idea graph is laid out, not placed.** Features are stored as a flat list where each one names its parent. A tidy-tree pass measures every node and gives it a position, and the wires are SVG curves drawn between them, so the graph rearranges itself as you type.
 - **Storage is local.** The list, your ideas, settings and History are saved in the app's own local storage on your machine.
 - **The shell is small.** The Rust side creates the tray icon and menu, hides the window instead of closing it, keeps the app to a single running copy, and registers `F8`.
+- **One codebase, two platforms.** Windows and Mac share everything. The few differences, such as the Dock icon bringing the window back and the names in the tray menu, are a handful of lines each.
 
 ## Build it yourself
 
-You need [Node.js](https://nodejs.org) 20 or newer, [Rust](https://rustup.rs) (stable), and on Windows the Visual Studio C++ build tools.
+You need [Node.js](https://nodejs.org) 20 or newer and [Rust](https://rustup.rs) (stable), plus one thing per platform:
+
+- **Windows:** the Visual Studio C++ build tools.
+- **Mac:** the Xcode Command Line Tools, installed with `xcode-select --install`. The full Xcode app is not needed.
+
+You only need a Mac if you want to build the Mac app on your own machine. The published Mac download is built by GitHub, so releasing for Mac needs no Mac and no Xcode of your own.
 
 ```bash
 git clone https://github.com/SatyaNagu/Vertex.git
@@ -263,7 +296,16 @@ npm run tauri dev
 npm run tauri build
 ```
 
-The installer is written to `src-tauri/target/release/bundle/nsis/`.
+On Windows the installer is written to `src-tauri/target/release/bundle/nsis/`.
+
+On a Mac, build the universal app the way the release does:
+
+```bash
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
+```
+
+The disk image is written to `src-tauri/target/universal-apple-darwin/release/bundle/dmg/`.
 
 ### Publishing a release
 
@@ -276,7 +318,12 @@ git push origin v0.3.0
 
 Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first, so the installers carry the same number, and update the two download links near the top of this page.
 
-Each release gets two files: a Windows installer and a Mac disk image. If one platform fails to build, for example because no build machine was free, open the **Actions** tab, choose **Release**, then **Run workflow**, and enter the tag. The missing file is added to the same release.
+Each release gets two files: a Windows installer and a Mac disk image. If one platform fails to build, open the **Actions** tab, choose **Release**, then **Run workflow**, and enter the tag. The missing file is added to the same release.
+
+Two things keep a release from breaking:
+
+- **Build check.** Every push that touches the app is test-built for Windows and Mac, without publishing anything. Tag a version only once that check is green.
+- **Intel Mac machines.** The Mac build runs on GitHub's Intel Mac machines. Its Apple Silicon ones are often all taken, and a job that never gets one is cancelled. The app that comes out is universal either way.
 
 ## Project layout
 
@@ -305,7 +352,8 @@ src-tauri/
   icons/                  the app icon in every size
 docs/                     pictures and the demo used on this page
 .github/workflows/
-  release.yml             builds and publishes the installer when a version tag is pushed
+  build.yml               test-builds Windows and Mac on every push to main
+  release.yml             builds both downloads and publishes them when a version tag is pushed
 ```
 
 ## Credits
