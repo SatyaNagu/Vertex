@@ -26,6 +26,8 @@ import { Viewport, type ViewportHandle } from "./components/Viewport";
 const CELEBRATE_MS = 10_000;
 
 const IN_DESKTOP_APP = "__TAURI_INTERNALS__" in window;
+/** Mac keyboards have no forward-delete key, so the delete key there is Backspace. */
+const IS_MAC = navigator.userAgent.includes("Mac");
 
 export default function App() {
   const [state, dispatch] = useStore();
@@ -236,7 +238,7 @@ export default function App() {
       e.preventDefault();
       if (i === 0) inputRef.current?.focus();
       else focusRow(i - 1);
-    } else if (e.key === "Delete" && tasks[i]) {
+    } else if ((e.key === "Delete" || (IS_MAC && e.key === "Backspace")) && tasks[i]) {
       e.preventDefault();
       remove(tasks[i]);
       focusRow(i + 1 < rows.length ? i + 1 : i - 1);

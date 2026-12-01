@@ -1,7 +1,7 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds the Windows installer from source
-# and publishes it as a GitHub Release.
+# Pushing a tag such as v0.1.0 builds the installers from source, for Windows
+# and macOS, and publishes them as a GitHub Release.
 on:
   push:
     tags:
@@ -11,9 +11,49 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    name: Build and publish for Windows
-    runs-on: windows-latest
+  create:
+    name: Create the release
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - name: Create the release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'EOF'
+          A to-do list that builds a 3D object as you finish your tasks.
+
+          **Windows:** download `Vertex_*_x64-setup.exe` and run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice: choose **More info**, then **Run anyway**. Requires Windows 10 or 11, 64-bit.
+
+          **macOS:** download `Vertex_*_universal.dmg`, open it and drag Vertex into Applications. The app is not notarised by Apple, so the first time you open it macOS will refuse: go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. Works on Apple Silicon and Intel Macs, macOS 12 or newer.
+
+          **What changed:** see the [changelog](https://github.com/SatyaNagu/Vertex/blob/main/CHANGELOG.md).
+
+          **How to use it:** see the [README](https://github.com/SatyaNagu/Vertex#readme) for the user guide and keyboard shortcuts.
+          EOF
+          gh release create "$TAG" --repo "$REPO" --title "Vertex $TAG" --notes-file notes.md
+          echo "id=$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build for ${{ matrix.name }}
+    needs: create
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            targets: ""
+            args: ""
+          - name: macOS
+            os: macos-latest
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
+            args: --target universal-apple-darwin --bundles app,dmg
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Check out the code
         uses: actions/checkout@v4
@@ -26,6 +66,8 @@ jobs:
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.targets }}
 
       - name: Cache the Rust build
         uses: Swatinem/rust-cache@v2
@@ -35,22 +77,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build the app and create the release
+      - name: Build the app and attach it to the release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Vertex ${{ github.ref_name }}
-          releaseDraft: false
-          prerelease: false
-          releaseBody: |
-            A to-do list that builds a 3D object as you finish your tasks.
-
-            **Install:** download `Vertex_*_x64-setup.exe` below and run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice: choose **More info**, then **Run anyway**.
-
-            **Requires:** Windows 10 or 11, 64-bit.
-
-            **What changed:** see the [changelog](https://github.com/SatyaNagu/Vertex/blob/main/CHANGELOG.md).
-
-            **How to use it:** see the [README](https://github.com/SatyaNagu/Vertex#readme) for the user guide and keyboard shortcuts.
+          releaseId: ${{ needs.create.outputs.release_id }}
+          args: ${{ matrix.args }}

@@ -160,7 +160,7 @@ pub fn run() {
             let autostart = CheckMenuItem::with_id(
                 app,
                 "autostart",
-                "Start with Windows",
+                if cfg!(target_os = "macos") { "Open at login" } else { "Start with Windows" },
                 true,
                 app.autolaunch().is_enabled().unwrap_or(false),
                 None::<&str>,
@@ -247,6 +247,13 @@ pub fn run() {
             }
             _ => {}
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Vertex");
+        .build(tauri::generate_context!())
+        .expect("error while starting Vertex")
+        .run(|_app, _event| {
+            // On a Mac, clicking the Dock icon should bring the window back.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                show(_app);
+            }
+        });
 }
