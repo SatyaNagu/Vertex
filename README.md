@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 <img src="src-tauri/icons/128x128@2x.png" width="112" alt="Vertex logo: a faceted tick" />
 
@@ -14,9 +14,9 @@ Finish the list and the model comes alive. Beside it, a node graph for planning 
 [![Build check](https://github.com/SatyaNagu/Vertex/actions/workflows/build.yml/badge.svg)](https://github.com/SatyaNagu/Vertex/actions/workflows/build.yml)
 [![MIT licence](https://img.shields.io/github/license/SatyaNagu/Vertex?color=5fe3c0)](LICENSE)
 
-**New in 0.2.0: Vertex is now on Mac**, with [Ideas](#ideas), a planner drawn as a node graph, and [a tour](#the-tour) you do rather than read.
+**Version 1.0 is out.** Vertex runs on Windows and Mac, with [Ideas](#ideas), a planner drawn as a node graph, beside the task list.
 
-[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_x64-setup.exe) · [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_universal.dmg) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
+[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_x64_en-US.msi) Â· [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_universal.dmg) Â· [Watch the demo](docs/demo.mp4) Â· [User guide](#user-guide) Â· [Changelog](CHANGELOG.md)
 
 <img src="docs/hero.png" alt="Vertex: a task list beside a wireframe heart that is half filled in" />
 
@@ -24,18 +24,19 @@ Finish the list and the model comes alive. Beside it, a node graph for planning 
 
 ## What's new
 
-**Version 0.2.0** is the biggest release so far.
+**Version 1.0.0** is the first stable release.
 
-- **Vertex is on Mac.** This is the first release with a Mac download: one disk image that runs on both Apple Silicon and Intel Macs, macOS 12 or newer. Every release from here on ships for Windows and Mac together.
+- **A new Windows installer.** The Windows download is now an `.msi`. The earlier `.exe` installer set off antivirus warnings because of a helper file the build tool packed into it. The `.msi` does not contain that file.
+- **Windows and Mac together.** One disk image runs on both Apple Silicon and Intel Macs, macOS 12 or newer, and every release ships for both platforms.
 - **Ideas.** A second workspace for the things you want to build. One idea at a time, drawn as a node graph with its features wired out of it.
-- **The tour.** A first install opens on a list that teaches the app by having you use it. Each task ticks itself when you have tried the thing it names.
 
 | Version | Windows | Mac | What it brought |
 | --- | :---: | :---: | --- |
-| [0.2.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.2.0) | ✓ | ✓ | The Mac version, Ideas, the tour |
-| [0.1.2](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.2) | ✓ | | Mac support in the code, and a build check for both platforms on every change |
-| [0.1.1](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.1) | ✓ | | Smart hide, no CPU use while hidden, a bigger window |
-| [0.1.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.0) | ✓ | | First release |
+| [1.0.0](https://github.com/SatyaNagu/Vertex/releases/tag/v1.0.0) | âœ“ | âœ“ | A new Windows installer (`.msi`), without the helper file that antivirus programs were flagging |
+| [0.2.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.2.0) | âœ“ | âœ“ | The Mac version and Ideas |
+| [0.1.2](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.2) | âœ“ | | Mac support in the code, and a build check for both platforms on every change |
+| [0.1.1](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.1) | âœ“ | | Smart hide, no CPU use while hidden, a bigger window |
+| [0.1.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.1.0) | âœ“ | | First release |
 
 The full list of changes is in the [changelog](CHANGELOG.md).
 
@@ -64,7 +65,6 @@ It lives in the system tray, or the menu bar on a Mac. Closing the window only h
 - **Two workspaces, nothing else.** Tasks for today, Ideas for what you want to build. No projects, no tags, no due dates.
 - **Ideas as a graph.** One idea at a time, its features as nodes on wires. Mark a feature as built and its wire starts to flow.
 - **Seven objects**, each built from several coloured parts and each with its own action and sound when full.
-- **A tour you do, not read.** The first list you see is the tour: each task asks you to try one thing and ticks itself when you have.
 - **Shards.** A ticked task breaks into low-poly fragments that scatter and get pulled into the object.
 - **Sound, made on the spot.** Adding, ticking, shards landing and the full object all have their own sounds. There are no audio files: everything is synthesised.
 - **Smart choice.** A different object every time you open the app or finish a list. Or pick one and keep it.
@@ -98,48 +98,39 @@ It lives in the system tray, or the menu bar on a Mac. Closing the window only h
 
 ## Download and install
 
-Each release holds two separate files, one per platform. Version 0.2.0 is the first with a Mac file; earlier versions are Windows only.
+Each release holds two separate files, one per platform. Version 0.2.0 was the first with a Mac file; earlier versions are Windows only.
 
 | Platform | File | Works on |
 | --- | --- | --- |
-| **Windows** | [Vertex_0.2.0_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_x64-setup.exe) | Windows 10 and 11, 64-bit |
-| **macOS** | [Vertex_0.2.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
+| **Windows** | [Vertex_1.0.0_x64_en-US.msi](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_x64_en-US.msi) | Windows 10 and 11, 64-bit |
+| **macOS** | [Vertex_1.0.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
 
-Older versions are on the [Releases](https://github.com/SatyaNagu/Vertex/releases) page. That page also lists `Vertex_universal.app.tar.gz`, a packed copy of the Mac app that the build tool attaches by itself. You do not need it: the `.dmg` is the Mac download.
+Older versions are on the [Releases](https://github.com/SatyaNagu/Vertex/releases) page.
 
 ### Windows
 
-1. Download [Vertex_0.2.0_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_x64-setup.exe) (about 2 MB).
+1. Download [Vertex_1.0.0_x64_en-US.msi](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_x64_en-US.msi) (about 4.5 MB).
 2. Run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice. Choose **More info**, then **Run anyway**.
-3. Open Vertex from the Start menu.
+3. Windows asks for permission to install, because Vertex is installed for everyone who uses the computer. Choose **Yes**.
+4. Open Vertex from the Start menu or the desktop shortcut.
+
+**Coming from 0.2.0 or earlier?** Those versions used a different installer, so remove the old one first: **Settings â†’ Apps â†’ Installed apps â†’ Vertex â†’ Uninstall**. Leave **Delete the application data** unticked and your tasks, ideas and History carry over. Then check that **Start with Windows** is still ticked on the tray icon, if you use it.
+
+**Why the installer changed.** Up to 0.2.0 the Windows download was an `.exe` installer. The tool that builds it packs in a small helper file of its own, and in late 2026 several antivirus programs began flagging that file in every app built this way. It was never part of Vertex's own code, but a download that sets off a virus warning is not acceptable, so from 1.0.0 the Windows download is an `.msi`, which does not contain that file.
 
 Requires Windows 10 or 11, 64-bit. Vertex uses Microsoft's WebView2, which is built into Windows 11 and most up-to-date Windows 10 installs.
 
 ### macOS
 
-1. Download [Vertex_0.2.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_universal.dmg). It works on both Apple Silicon and Intel Macs.
+1. Download [Vertex_1.0.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v1.0.0/Vertex_1.0.0_universal.dmg). It works on both Apple Silicon and Intel Macs.
 2. Open it and drag **Vertex** into **Applications**.
-3. Open Vertex. The app is not notarised by Apple, so the first time macOS will refuse to open it. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
+3. Open Vertex. The app is not notarised by Apple, so the first time macOS will refuse to open it. Go to **System Settings â†’ Privacy & Security**, scroll down, and choose **Open Anyway**.
 
 Requires macOS 12 or newer.
 
 On a Mac the tray icon lives in the menu bar, the tray's login option is called **Open at login**, and `F8` usually needs the `fn` key held unless you have set the function keys to act as standard keys. The Mac build is produced automatically and has not been tested on real hardware by the author, so please [report](https://github.com/SatyaNagu/Vertex/issues) anything that misbehaves.
 
 ## User guide
-
-### The tour
-
-The first time Vertex opens, your list is already written. It is the tour. There are no screens to click through: every task on it asks you to try one thing in the app.
-
-- A task with a **dashed ring** ticks itself the moment you have done what it says. Press `F8` twice and the F8 task breaks into shards on its own.
-- The next task to try shows a short note underneath, and the control it is about pulses a few times.
-- The object fills in as you go, so finishing the tour finishes your first list: the object comes alive and the list clears itself into History.
-
-<img src="docs/tour.png" alt="The tour: a list of tasks with dashed rings, the next one explaining the F8 key, beside a heart that has started to fill" />
-
-You can do the tasks in any order, tick one by hand to skip it, or delete them all. Ideas has a tour of its own: an idea called **Start here** whose features are its own instructions.
-
-To see it again, open the object menu in the top-right corner and choose **Replay the tour**. It goes to the top of your list and leaves your own tasks alone.
 
 ### The list
 
@@ -150,7 +141,7 @@ To see it again, open the object menu in the top-right corner and choose **Repla
 | Undo finishing | Click the ring again |
 | Rename a task | Click its text, edit, press `Enter` |
 | Reorder tasks | Hover a task and drag the grip on its right |
-| Delete a task | Hover it and click the ×, then **Undo** if you change your mind |
+| Delete a task | Hover it and click the Ã—, then **Undo** if you change your mind |
 
 When every task is ticked, the object performs for ten seconds. Then the list clears itself and is saved to History. A message with **Undo** brings it back. If you start typing a new task straight away, the old list is saved and cleared at once.
 
@@ -162,7 +153,7 @@ Tasks you finished on an earlier day also move to History on their own. Unfinish
 - **Smart choice.** Tick this in the same menu and Vertex shows a different object each time you open it and each time you finish a list.
 - **Turn it.** Drag the object to spin it. It drifts back into its slow turn when you let go.
 
-<img src="docs/picker.png" alt="The object picker open, listing the seven objects and the Smart choice tick box" />
+<img src="docs/picker.png" alt="The object picker open, listing the seven objects with the Smart choice and Smart hide tick boxes" />
 
 ### History
 
@@ -225,7 +216,7 @@ Untick it if you want Vertex to stay open beside your other windows. It then beh
 | --- | --- |
 | `N` or `/` | Jump to the new-task box |
 | `Enter` | Add the task you typed |
-| `↓` `↑` | Move through the list (works even with nothing selected) |
+| `â†“` `â†‘` | Move through the list (works even with nothing selected) |
 | `Space` | Tick or untick the selected task |
 | `Del` | Delete the selected task (`Backspace` on a Mac) |
 | `M` | Sound on or off |
@@ -296,7 +287,7 @@ npm run tauri dev
 npm run tauri build
 ```
 
-On Windows the installer is written to `src-tauri/target/release/bundle/nsis/`.
+On Windows the installer is written to `src-tauri/target/release/bundle/msi/`.
 
 On a Mac, build the universal app the way the release does:
 
@@ -312,8 +303,8 @@ The disk image is written to `src-tauri/target/universal-apple-darwin/release/bu
 Releases build themselves. Push a version tag and GitHub builds the Windows installer and the Mac disk image from source and attaches them to a new release:
 
 ```bash
-git tag v0.3.0
-git push origin v0.3.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first, so the installers carry the same number, and update the two download links near the top of this page.
@@ -334,7 +325,7 @@ src/
     Board.tsx             the Ideas workspace: the node graph, wires, idea picker
     Viewport.tsx          the 3D scene: camera, floor, fill, burst, dust
     TaskRow.tsx           one task: tick, rename, drag, delete
-    ObjectMenu.tsx        the object picker, Smart choice, Smart hide, Replay the tour
+    ObjectMenu.tsx        the object picker, Smart choice, Smart hide
     HistoryPanel.tsx      finished lists
     Toast.tsx             messages with Undo
   three/
@@ -342,7 +333,6 @@ src/
     objects.ts            the seven objects and what each does when full
   lib/
     store.ts              tasks, ideas, settings, History, saving
-    tour.ts               the tour: its tasks, their notes, and the Start here idea
     env.ts                whether this is the desktop app, and whether it is a Mac
     sound.ts              every sound, synthesised
     shards.ts             the fragments that fly into the object

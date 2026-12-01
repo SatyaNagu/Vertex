@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- **A new Windows installer.** The Windows download is now an `.msi`. The earlier `.exe` installer carried a helper file from the build tool that several antivirus programs had started to flag. The file was never part of Vertex's own code, and the `.msi` does not contain it.
+- The `.msi` installs Vertex for everyone on the computer, so Windows asks for permission once. If you have 0.2.0 or earlier, uninstall it first and leave "Delete the application data" unticked: your tasks, ideas and History carry over.
+- The installer now carries Microsoft's own WebView2 setup, so it no longer has to download anything on a PC that lacks it.
+- **The tour is gone.** 0.2.0 opened a first install on a list of tasks that walked you through the app. It has been removed, along with **Replay the tour** in the object menu. A first install now opens on an empty list and an empty Ideas, and any tour tasks left in your list are cleared when you update.
+
 ## 0.2.0
 
 - **Now on Mac.** This is the first release with a Mac download: one disk image that runs on Apple Silicon and Intel, macOS 12 or newer.

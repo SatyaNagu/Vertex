@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag to build, such as v0.1.2
+        description: Tag to build, such as v1.0.0
         required: true
 
 permissions:
@@ -40,10 +40,10 @@ jobs:
 
           | Platform | Download | Works on |
           | --- | --- | --- |
-          | **Windows** | [Vertex_${VERSION}_x64-setup.exe]($BASE/Vertex_${VERSION}_x64-setup.exe) | Windows 10 and 11, 64-bit |
+          | **Windows** | [Vertex_${VERSION}_x64_en-US.msi]($BASE/Vertex_${VERSION}_x64_en-US.msi) | Windows 10 and 11, 64-bit |
           | **macOS** | [Vertex_${VERSION}_universal.dmg]($BASE/Vertex_${VERSION}_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
 
-          **Installing on Windows:** run the installer. It is not code-signed, so Windows may show a "Windows protected your PC" notice: choose **More info**, then **Run anyway**.
+          **Installing on Windows:** run the installer. It is not code-signed, so Windows may show a "Windows protected your PC" notice: choose **More info**, then **Run anyway**. Windows then asks for permission to install: choose **Yes**. If you have Vertex 0.2.0 or earlier, uninstall it first and leave "Delete the application data" unticked, so your tasks carry over.
 
           **Installing on macOS:** open the disk image and drag Vertex into Applications. The app is not notarised by Apple, so the first time you open it macOS will refuse: go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
 
@@ -110,3 +110,11 @@ jobs:
         with:
           releaseId: ${{ needs.create.outputs.release_id }}
           args: ${{ matrix.args }}
+
+      # The build tool also attaches a packed copy of the Mac app. A release is
+      # meant to hold one file per platform, so that copy is taken off again.
+      - name: Keep one file per platform
+        if: matrix.name == 'macOS'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release delete-asset "$TAG" Vertex_universal.app.tar.gz --repo "${{ github.repository }}" --yes || true
