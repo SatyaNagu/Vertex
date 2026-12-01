@@ -9,7 +9,7 @@
 Every task you tick breaks into shards, flies into a low-poly model and fills it in.
 Finish the list and the model comes alive.
 
-[**Download for Windows or Mac**](https://github.com/SatyaNagu/Vertex/releases/latest) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
+[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_x64-setup.exe) · [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_universal.dmg) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
 
 <img src="docs/hero.png" alt="Vertex: a task list beside a wireframe heart that is half filled in" />
 
@@ -67,11 +67,18 @@ It lives in the system tray. Closing the window only hides it, and one key bring
 
 ## Download and install
 
-Everything is on the [**latest release**](https://github.com/SatyaNagu/Vertex/releases/latest) page.
+Each release holds two separate files, one per platform.
+
+| Platform | File | Works on |
+| --- | --- | --- |
+| **Windows** | [Vertex_0.1.2_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_x64-setup.exe) | Windows 10 and 11, 64-bit |
+| **macOS** | [Vertex_0.1.2_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
+
+Older versions are on the [Releases](https://github.com/SatyaNagu/Vertex/releases) page.
 
 ### Windows
 
-1. Download the file ending in `_x64-setup.exe` (about 2 MB).
+1. Download [Vertex_0.1.2_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_x64-setup.exe) (about 2 MB).
 2. Run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice. Choose **More info**, then **Run anyway**.
 3. Open Vertex from the Start menu.
 
@@ -79,7 +86,7 @@ Requires Windows 10 or 11, 64-bit. Vertex uses Microsoft's WebView2, which is bu
 
 ### macOS
 
-1. Download the file ending in `_universal.dmg`. It works on both Apple Silicon and Intel Macs.
+1. Download [Vertex_0.1.2_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_universal.dmg). It works on both Apple Silicon and Intel Macs.
 2. Open it and drag **Vertex** into **Applications**.
 3. Open Vertex. The app is not notarised by Apple, so the first time macOS will refuse to open it. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
 
@@ -208,7 +215,9 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first, so the installer carries the same number.
+Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first, so the installers carry the same number, and update the two download links near the top of this page.
+
+Each release gets two files: a Windows installer and a Mac disk image. If one platform fails to build, for example because no build machine was free, open the **Actions** tab, choose **Release**, then **Run workflow**, and enter the tag. The missing file is added to the same release.
 
 ## Project layout
 

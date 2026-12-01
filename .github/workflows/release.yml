@@ -33,20 +33,28 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
-          cat > notes.md <<'EOF'
+          VERSION="${TAG#v}"
+          BASE="https://github.com/$REPO/releases/download/$TAG"
+          cat > notes.md <<EOF
           A to-do list that builds a 3D object as you finish your tasks.
 
-          **Windows:** download `Vertex_*_x64-setup.exe` and run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice: choose **More info**, then **Run anyway**. Requires Windows 10 or 11, 64-bit.
+          | Platform | Download | Works on |
+          | --- | --- | --- |
+          | **Windows** | [Vertex_${VERSION}_x64-setup.exe]($BASE/Vertex_${VERSION}_x64-setup.exe) | Windows 10 and 11, 64-bit |
+          | **macOS** | [Vertex_${VERSION}_universal.dmg]($BASE/Vertex_${VERSION}_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
 
-          **macOS:** download `Vertex_*_universal.dmg`, open it and drag Vertex into Applications. The app is not notarised by Apple, so the first time you open it macOS will refuse: go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. Works on Apple Silicon and Intel Macs, macOS 12 or newer.
+          **Installing on Windows:** run the installer. It is not code-signed, so Windows may show a "Windows protected your PC" notice: choose **More info**, then **Run anyway**.
 
-          **What changed:** see the [changelog](https://github.com/SatyaNagu/Vertex/blob/main/CHANGELOG.md).
+          **Installing on macOS:** open the disk image and drag Vertex into Applications. The app is not notarised by Apple, so the first time you open it macOS will refuse: go to **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**.
 
-          **How to use it:** see the [README](https://github.com/SatyaNagu/Vertex#readme) for the user guide and keyboard shortcuts.
+          **What changed:** see the [changelog](https://github.com/$REPO/blob/main/CHANGELOG.md).
+
+          **How to use it:** see the [README](https://github.com/$REPO#readme) for the user guide and keyboard shortcuts.
           EOF
-          # A release that already exists is reused, so a re-run only adds what is missing.
+          # A release that already exists is reused, so a re-run only adds what is
+          # missing and brings the notes up to date.
           if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
-            echo "Release $TAG already exists; adding to it."
+            gh release edit "$TAG" --repo "$REPO" --notes-file notes.md
           else
             gh release create "$TAG" --repo "$REPO" --title "Vertex $TAG" --notes-file notes.md
           fi
