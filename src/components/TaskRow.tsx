@@ -8,9 +8,20 @@ interface Props {
   onToggle: (row: HTMLElement, checkbox: HTMLElement) => void;
   onRename: (title: string) => void;
   onRemove: () => void;
+  /** A tour task that is next in line shows what to do. `Backticks` mark keys. */
+  note?: string;
+  /** A tour task that ticks itself: its ring is dashed. */
+  auto?: boolean;
+  /** Draw the eye to the ring. */
+  beacon?: boolean;
 }
 
-export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
+/** Text with `keys` in it, the keys drawn as key caps. */
+function withKeys(text: string) {
+  return text.split("`").map((part, i) => (i % 2 ? <kbd key={i}>{part}</kbd> : part));
+}
+
+export function TaskRow({ task, onToggle, onRename, onRemove, note, auto, beacon }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -36,6 +47,8 @@ export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
       value={task.id}
       dragListener={false}
       dragControls={drag}
+      // Rows change height when a note opens: glide to the new place, never stretch.
+      layout="position"
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.12 } }}
@@ -46,6 +59,7 @@ export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
         scale: { type: "spring", duration: 0.3, bounce: 0 },
       }}
       data-done={task.done}
+      data-task={task.id}
       className="row group relative flex items-start gap-3.5 rounded-xl px-2.5 py-[9px]"
     >
       <button
@@ -54,6 +68,8 @@ export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
         aria-checked={task.done}
         aria-label={`Mark "${task.title}" as done`}
         onClick={(e) => onToggle(e.currentTarget.closest("li")!, e.currentTarget)}
+        data-auto={auto || undefined}
+        data-beacon={beacon || undefined}
         className="check press mt-[2px] grid flex-none place-items-center"
       >
         <svg className="tick size-3.5" viewBox="0 0 16 16" fill="none" aria-hidden>
@@ -84,6 +100,7 @@ export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
           className="min-w-0 flex-1 rounded-md bg-transparent text-[17px] leading-[1.4] outline-none"
         />
       ) : (
+        <div className="min-w-0 flex-1">
         <button
           type="button"
           title="Click to rename"
@@ -92,12 +109,14 @@ export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
             setDraft(task.title);
             setEditing(true);
           }}
-          className={`min-w-0 flex-1 cursor-text rounded-md text-left text-[17px] leading-[1.4] transition-colors duration-200 ${
+          className={`block w-full cursor-text rounded-md text-left text-[17px] leading-[1.4] transition-colors duration-200 ${
             task.done ? "text-muted/70 line-through decoration-muted/50" : "text-text"
           }`}
         >
           {task.title}
         </button>
+        {note && !task.done && <p className="quest-note">{withKeys(note)}</p>}
+        </div>
       )}
 
       {!task.done && (

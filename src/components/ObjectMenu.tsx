@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type SVGProps } from "react";
-import { Check, ChevronDown, FlaskRound, Gem, Heart, Orbit, Rocket, Sword } from "lucide-react";
+import { Check, ChevronDown, FlaskRound, Gem, Heart, Orbit, Rocket, Route, Sword } from "lucide-react";
 import { OBJECTS } from "../three/objects";
 
 type Icon = (props: SVGProps<SVGSVGElement>) => React.ReactNode;
@@ -42,9 +42,13 @@ interface Props {
   /** Smart hide only exists in the desktop app; leave these out elsewhere. */
   smartHide?: boolean;
   onSmartHide?: (smartHide: boolean) => void;
+  /** Put the tour back on the list. */
+  onTour: () => void;
+  /** Draw the eye to the button (the tour is asking for it). */
+  beacon?: boolean;
 }
 
-export function ObjectMenu({ objectId, smart, onPick, onSmart, smartHide, onSmartHide }: Props) {
+export function ObjectMenu({ objectId, smart, onPick, onSmart, smartHide, onSmartHide, onTour, beacon }: Props) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -88,6 +92,7 @@ export function ObjectMenu({ objectId, smart, onPick, onSmart, smartHide, onSmar
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Object: ${current.name}. Choose another`}
+        data-beacon={(beacon && !open) || undefined}
         onClick={() => setOpen((v) => !v)}
         className="press flex h-10 items-center gap-2 rounded-full border border-line bg-night/70 pl-3 pr-2.5 text-[14px] font-medium backdrop-blur-sm hover:border-muted"
       >
@@ -152,6 +157,19 @@ export function ObjectMenu({ objectId, smart, onPick, onSmart, smartHide, onSmar
               </span>
             </label>
           )}
+          <div className="mx-2 my-1.5 h-px bg-line" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              onTour();
+              setOpen(false);
+            }}
+            className="menu-item"
+          >
+            <Route aria-hidden className="size-[18px] flex-none text-muted" />
+            Replay the tour
+          </button>
         </div>
       )}
     </div>

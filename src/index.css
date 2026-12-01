@@ -158,6 +158,59 @@
   background: var(--accent);
   border-color: var(--accent);
 }
+
+/* The tour. A task that ticks itself has a dashed ring; the next task to try
+   shows how underneath; and the control it is about pulses a few times. */
+.check[data-auto] {
+  border-style: dashed;
+}
+[data-done="true"] .check[data-auto] {
+  border-style: solid;
+}
+.quest-note {
+  max-width: 46ch;
+  margin-top: 6px;
+  padding-bottom: 3px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--muted);
+  text-wrap: pretty;
+  transition:
+    opacity 320ms ease 120ms,
+    translate 320ms var(--ease-out-strong) 120ms;
+}
+@starting-style {
+  .quest-note {
+    opacity: 0;
+    translate: 0 -5px;
+  }
+}
+.quest-note kbd {
+  margin: 0 1px;
+  padding: 3px 5px;
+  color: var(--text);
+}
+[data-beacon] {
+  animation: beacon 1.7s ease-out 900ms 8;
+}
+@keyframes beacon {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 15px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-beacon] {
+    animation: none;
+    outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+    outline-offset: 3px;
+  }
+  .quest-note {
+    transition: none;
+  }
+}
 .tick path {
   stroke-dasharray: 18;
   stroke-dashoffset: 18;
@@ -183,6 +236,384 @@
   background: var(--accent);
 }
 
+/* ---------- Workspace switch: Tasks or Ideas ---------- */
+.mode-switch {
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  height: 40px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgb(21 18 28 / 0.72);
+  backdrop-filter: blur(6px);
+}
+.mode-switch button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 15px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  transition: color 160ms ease;
+}
+.mode-switch button[aria-selected="true"] {
+  color: var(--text);
+}
+.mode-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: var(--plum-2);
+  transition: transform 220ms var(--ease-out-strong);
+}
+.mode-switch[data-mode="ideas"] .mode-thumb {
+  transform: translateX(100%);
+}
+
+/* A small disc in an idea's colour */
+.dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+}
+
+/* ---------- Ideas: one idea as a node graph ---------- */
+.board {
+  background-color: var(--night);
+  /* A dotted backdrop, as in a node editor. It moves with the graph. */
+  background-image: radial-gradient(circle, #3b3352 1.1px, transparent 1.7px);
+  background-size: 26px 26px;
+}
+.graph {
+  --card: #1d1728;
+}
+/* The idea's own colour, glowing softly behind it */
+.graph-glow {
+  position: absolute;
+  left: -240px;
+  top: -330px;
+  width: 780px;
+  height: 660px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--idea) 14%, transparent), transparent);
+}
+
+.gnode {
+  /* A feature takes its branch's colour; the idea node keeps the idea's. */
+  --c: var(--hue, var(--idea));
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 10px 16px 10px 21px;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--c) 20%, var(--line));
+  background: color-mix(in srgb, var(--c) 6%, var(--card));
+  box-shadow: 0 16px 40px -24px rgb(0 0 0 / 0.9);
+  cursor: default;
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 220ms ease,
+    scale 260ms var(--ease-out-strong);
+}
+/* A new node grows into place */
+@starting-style {
+  .gnode {
+    opacity: 0;
+    scale: 0.88;
+  }
+}
+/* Once the graph has drawn itself, nodes glide when the tree changes shape. Only
+   where the wires can glide with them, so the two never come apart. */
+@supports (d: path("M0 0")) {
+  .graph[data-ready="true"] .gnode {
+    transition:
+      translate 240ms var(--ease-out-strong),
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      opacity 220ms ease,
+      scale 260ms var(--ease-out-strong);
+  }
+  .graph[data-ready="true"] .wire {
+    transition:
+      d 240ms var(--ease-out-strong),
+      stroke-dashoffset 480ms var(--ease-out-strong),
+      stroke-opacity 200ms ease,
+      stroke-width 200ms ease;
+  }
+}
+/* Selected: outlined in its own colour, the way a picked node is in an editor */
+.gnode[data-selected="true"] {
+  border-color: var(--c);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent),
+    0 16px 40px -24px rgb(0 0 0 / 0.9);
+}
+/* The idea itself: the node everything is wired out of */
+.groot {
+  --c: var(--idea);
+  padding: 16px 18px;
+  border-radius: 18px;
+  border-color: color-mix(in srgb, var(--idea) 45%, var(--line));
+  background: color-mix(in srgb, var(--idea) 15%, var(--card));
+}
+.ring-track {
+  stroke: color-mix(in srgb, var(--idea) 24%, transparent);
+}
+.ring-fill {
+  stroke: var(--idea);
+  transition: stroke-dashoffset 420ms var(--ease-out-strong);
+}
+.ring-count {
+  fill: var(--text);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+}
+.gtext {
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  outline: none;
+  cursor: text;
+}
+.gtext::placeholder {
+  color: var(--muted);
+}
+.gnode[data-done="true"] .gtext {
+  color: color-mix(in srgb, var(--muted) 75%, transparent);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent);
+}
+
+/* Wires: each draws itself from the node it leaves to the node it reaches */
+.wire {
+  fill: none;
+  stroke: var(--hue);
+  stroke-width: 2;
+  stroke-opacity: 0.4;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition:
+    stroke-dashoffset 480ms var(--ease-out-strong),
+    stroke-opacity 200ms ease,
+    stroke-width 200ms ease;
+}
+@starting-style {
+  .wire {
+    stroke-dashoffset: 1;
+  }
+}
+/* Built features light their wire up; so does the route to the selected node */
+.wire[data-done="true"],
+.wire[data-path="true"] {
+  stroke-opacity: 1;
+}
+.wire[data-path="true"] {
+  stroke-width: 2.6;
+}
+/* A pulse that keeps travelling along the wire of every built feature */
+.wire-flow {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-opacity: 0.8;
+  stroke-linecap: round;
+  stroke-dasharray: 2 16;
+  animation: wire-flow 0.85s linear infinite;
+}
+@keyframes wire-flow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+/* The ring where a wire arrives is the "built" tick. The button around it is
+   far bigger than the ring, so it is easy to hit. */
+.gnode .socket {
+  position: absolute;
+  left: -17px;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.gnode .socket span {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  place-items: center;
+  border-radius: 999px;
+  border: 2.5px solid var(--c);
+  background: var(--card);
+  color: var(--night);
+  transition:
+    background-color 160ms ease,
+    transform 140ms var(--ease-out-strong),
+    box-shadow 160ms ease;
+}
+.gnode[data-done="true"] .socket span {
+  background: var(--c);
+}
+/* Where something branches from a node, a dot marks the spot on its right edge */
+.gnode[data-branch="true"]::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  translate: 0 -50%;
+  border-radius: 999px;
+  background: var(--c);
+}
+/* Branch off: a large button just outside the right edge, well clear of the text
+   and of the tick on the other side. It shows for the node under the pointer
+   and for the selected one. */
+.branch-add {
+  position: absolute;
+  z-index: 2;
+  right: -36px;
+  top: 50%;
+  translate: 0 -50%;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    transform 140ms var(--ease-out-strong);
+}
+.branch-add span {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--c);
+  color: var(--night);
+  box-shadow: 0 0 0 4px var(--night);
+  transition: transform 140ms var(--ease-out-strong);
+}
+.gnode[data-selected="true"] .branch-add,
+.gnode:focus-within .branch-add {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gnode:hover .branch-add {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .branch-add:hover span {
+    transform: scale(1.12);
+  }
+  .gnode .socket:hover span {
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent);
+  }
+}
+@media (hover: none) {
+  .branch-add {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Cutting a wire deletes the feature at the end of it. The wire has a wide
+   invisible hit area; hovering it turns it red and shows scissors at its middle. */
+.wire-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 22;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.wire-cut {
+  opacity: 0;
+  pointer-events: all;
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+.wire-cut > circle {
+  fill: var(--rose);
+  stroke: var(--night);
+  stroke-width: 3;
+}
+.wire-cut svg {
+  color: var(--night);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wire-group:hover .wire-cut {
+    opacity: 1;
+  }
+  .wire-group:hover .wire {
+    stroke: var(--rose);
+    stroke-opacity: 1;
+    stroke-width: 2.6;
+  }
+  .wire-group:hover .wire-flow {
+    stroke-opacity: 0;
+  }
+}
+/* Hold to delete: the button fills while it is held, and only then acts */
+.hold-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--rose);
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 200ms ease-out;
+}
+.hold[data-holding="true"] .hold-fill {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 650ms linear;
+}
+.hold[data-holding="true"] {
+  border-color: var(--rose);
+  color: var(--night);
+}
+
+/* Naming a new idea, at the top of the list of ideas */
+.idea-new {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.menu-item[aria-current="true"] {
+  background: rgb(255 255 255 / 0.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gnode,
+  .wire {
+    transition: none !important;
+  }
+  .wire-flow {
+    animation: none;
+  }
+}
 /* The object menu grows out of its button */
 .menu {
   z-index: 40;

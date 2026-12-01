@@ -1,0 +1,870 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch } from "react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, LocateFixed, Plus, Scissors, Trash2 } from "lucide-react";
+import { IDEA_COLORS, uid, type Action, type Feature, type Idea } from "../lib/store";
+import { playAdd, playLand } from "../lib/sound";
+import type { ToastData } from "./Toast";
+
+const ROOT = "root";
+const ROOT_W = 292;
+const NODE_W = 252;
+/** Room between a node and what branches from it: the wires need space to curve. */
+const H_GAP = 110;
+const V_GAP = 14;
+/** How long the delete button has to be held. */
+const HOLD_MS = 650;
+
+interface Placed {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface Tree {
+  placed: Map<string, Placed>;
+  /** How many steps from the idea each node is. */
+  depth: Map<string, number>;
+  /** Which first-level branch each node belongs to. */
+  branch: Map<string, number>;
+  parent: Map<string, string>;
+}
+
+/**
+ * Lay an idea out as a tree growing to the right: the idea itself, its features
+ * in a column beside it, and whatever branches from each feature beside that.
+ * Every parent sits level with the middle of its own branches.
+ */
+function layout(features: Feature[], heights: Record<string, number>): Tree {
+  const ids = new Set(features.map((f) => f.id));
+  const kids = new Map<string, Feature[]>();
+  const parent = new Map<string, string>();
+  for (const f of features) {
+    const key = f.parent && ids.has(f.parent) ? f.parent : ROOT;
+    parent.set(f.id, key);
+    const list = kids.get(key);
+    if (list) list.push(f);
+    else kids.set(key, [f]);
+  }
+  const h = (id: string) => heights[id] ?? (id === ROOT ? 96 : 44);
+  const w = (id: string) => (id === ROOT ? ROOT_W : NODE_W);
+  const block = new Map<string, number>();
+  const stack = (id: string) => {
+    const children = kids.get(id) ?? [];
+    return children.reduce((sum, c) => sum + block.get(c.id)!, 0) + V_GAP * Math.max(0, children.length - 1);
+  };
+  const measure = (id: string): number => {
+    for (const c of kids.get(id) ?? []) measure(c.id);
+    const size = Math.max(h(id), stack(id));
+    block.set(id, size);
+    return size;
+  };
+  measure(ROOT);
+
+  const placed = new Map<string, Placed>();
+  const depth = new Map<string, number>([[ROOT, 0]]);
+  const branch = new Map<string, number>();
+  const place = (id: string, x: number, top: number, level: number, lane: number) => {
+    const size = block.get(id)!;
+    placed.set(id, { x, y: top + (size - h(id)) / 2, w: w(id), h: h(id) });
+    depth.set(id, level);
+    if (lane >= 0) branch.set(id, lane);
+    let y = top + (size - stack(id)) / 2;
+    (kids.get(id) ?? []).forEach((c, i) => {
+      place(c.id, x + w(id) + H_GAP, y, level + 1, lane >= 0 ? lane : i);
+      y += block.get(c.id)! + V_GAP;
+    });
+  };
+  place(ROOT, 0, 0, 0, -1);
+
+  // Put the middle of the idea node on the origin.
+  const root = placed.get(ROOT)!;
+  const lift = root.y + root.h / 2;
+  for (const p of placed.values()) p.y -= lift;
+  return { placed, depth, branch, parent };
+}
+
+interface Props {
+  ideas: Idea[];
+  ideaId: string | null;
+  controls: boolean;
+  dispatch: Dispatch<Action>;
+  onToast: (toast: ToastData) => void;
+}
+
+/**
+ * The Ideas workspace: one idea at a time, drawn as a node graph. The idea is
+ * the node on the left; each feature is wired out of it, and features can branch.
+ */
+export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
+  const idea = ideas.find((i) => i.id === ideaId) ?? ideas[0] ?? null;
+  const boardRef = useRef<HTMLDivElement>(null);
+  const els = useRef(new Map<string, HTMLElement>());
+  const [heights, setHeights] = useState<Record<string, number>>({});
+  const [ready, setReady] = useState(false);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [panning, setPanning] = useState(false);
+  const [boardSize, setBoardSize] = useState({ w: 1200, h: 760 });
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const grab = useRef<{ x: number; y: number } | null>(null);
+
+  // A different idea starts centred, with nothing selected, and draws itself in.
+  const currentId = idea?.id ?? null;
+  useEffect(() => {
+    setPan({ x: 0, y: 0 });
+    setReady(false);
+    setSelected(null);
+  }, [currentId]);
+
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const measure = () => setBoardSize({ w: board.clientWidth, h: board.clientHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(board);
+    return () => ro.disconnect();
+  }, []);
+
+  // Nodes grow with their text, so read their real heights after every render
+  // and lay the tree out again whenever one changed.
+  useLayoutEffect(() => {
+    const next: Record<string, number> = {};
+    let changed = els.current.size !== Object.keys(heights).length;
+    for (const [id, el] of els.current) {
+      next[id] = el.offsetHeight;
+      if (heights[id] !== next[id]) changed = true;
+    }
+    if (changed) setHeights(next);
+  });
+  // Let the first layout land before nodes start gliding between layouts.
+  useEffect(() => {
+    if (ready) return;
+    const id = window.setTimeout(() => setReady(true), 700);
+    return () => window.clearTimeout(id);
+  }, [ready, currentId]);
+
+  const tree = useMemo(() => (idea ? layout(idea.features, heights) : null), [idea, heights]);
+
+  /** Create an idea from a name. Its first feature is added when you ask for one. */
+  const createIdea = (title: string) => {
+    const id = uid();
+    dispatch({ type: "addIdea", id, title });
+    setFocusId(null);
+    setPickerOpen(false);
+    playAdd();
+  };
+
+  const step = (by: number) => {
+    if (!idea || ideas.length < 2) return;
+    const at = ideas.findIndex((i) => i.id === idea.id);
+    setFocusId(null);
+    dispatch({ type: "selectIdea", id: ideas[(at + by + ideas.length) % ideas.length].id });
+  };
+
+  // N names a new idea; [ and ] step through the others.
+  const keys = useRef({ step });
+  keys.current = { step };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // Each of these is swallowed here, so the key can never land in a text
+      // box that takes the focus a moment later.
+      if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        setPickerOpen(true);
+      } else if (e.key === "[" || e.key === "]") {
+        e.preventDefault();
+        keys.current.step(e.key === "[" ? -1 : 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const addNode = (parent: string | null, after?: string | null) => {
+    if (!idea) return;
+    const id = uid();
+    dispatch({ type: "addFeature", ideaId: idea.id, id, parent, after });
+    setFocusId(id);
+    playAdd();
+  };
+
+  /** Remove a node and what branches from it. `quiet` is for empty nodes: nothing to undo. */
+  const removeNode = (feature: Feature, quiet: boolean, refocus: boolean) => {
+    if (!idea) return;
+    const before = idea.features;
+    if (!before.some((f) => f.id === feature.id)) return;
+    dispatch({ type: "removeFeature", ideaId: idea.id, featureId: feature.id });
+    if (selected === feature.id) setSelected(null);
+    if (refocus) {
+      const siblings = before.filter((f) => f.parent === feature.parent);
+      const at = siblings.findIndex((f) => f.id === feature.id);
+      setFocusId((siblings[at - 1] ?? siblings[at + 1])?.id ?? feature.parent ?? ROOT);
+    }
+    if (!quiet) {
+      const ideaKey = idea.id;
+      onToast({
+        id: Date.now(),
+        message: "Feature deleted",
+        actionLabel: "Undo",
+        onAction: () => dispatch({ type: "setFeatures", ideaId: ideaKey, features: before }),
+      });
+    }
+  };
+
+  const removeIdea = () => {
+    if (!idea) return;
+    const index = ideas.findIndex((i) => i.id === idea.id);
+    const gone = idea;
+    setFocusId(null);
+    dispatch({ type: "removeIdea", id: gone.id });
+    onToast({
+      id: Date.now(),
+      message: gone.title ? `Deleted "${gone.title}"` : "Idea deleted",
+      actionLabel: "Undo",
+      onAction: () => dispatch({ type: "restoreIdea", idea: gone, index }),
+    });
+  };
+
+  const register = (id: string) => (el: HTMLElement | null) => {
+    if (el) els.current.set(id, el);
+    else els.current.delete(id);
+  };
+
+  const onBackdrop = (target: EventTarget) => (target as HTMLElement).dataset?.backdrop !== undefined;
+  const originX = pan.x + (boardSize.w >= 768 ? 56 : 20);
+  const originY = pan.y + boardSize.h / 2 + 18;
+  const built = idea ? idea.features.filter((f) => f.done).length : 0;
+  const hasKids = (id: string) => idea?.features.some((f) => f.parent === id) ?? false;
+
+  // Every first-level branch gets its own colour, and what grows from it inherits that.
+  const hues = useMemo(() => IDEA_COLORS.filter((c) => c !== idea?.color), [idea?.color]);
+  const hueOf = (id: string) => hues[(tree?.branch.get(id) ?? 0) % hues.length];
+
+  // The wires leading from the idea to whatever is selected.
+  const path = new Set<string>();
+  if (tree && selected && selected !== ROOT) {
+    for (let at: string | undefined = selected; at && at !== ROOT; at = tree.parent.get(at)) path.add(at);
+  }
+
+  const deleteTarget = `the idea "${idea?.title || "untitled"}"`;
+
+  return (
+    <div
+      ref={boardRef}
+      data-backdrop
+      className="board absolute inset-0 touch-none overflow-hidden"
+      style={{ backgroundPosition: `${originX}px ${originY}px`, cursor: panning ? "grabbing" : "default" }}
+      onPointerDown={(e) => {
+        if (!onBackdrop(e.target) || e.button !== 0) return;
+        (document.activeElement as HTMLElement | null)?.blur();
+        setSelected(null);
+        e.currentTarget.setPointerCapture(e.pointerId);
+        grab.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
+      }}
+      onPointerMove={(e) => {
+        if (!grab.current) return;
+        setPanning(true);
+        setPan({ x: e.clientX - grab.current.x, y: e.clientY - grab.current.y });
+      }}
+      onPointerUp={() => {
+        grab.current = null;
+        setPanning(false);
+      }}
+      onPointerCancel={() => {
+        grab.current = null;
+        setPanning(false);
+      }}
+      onWheel={(e) => setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }))}
+    >
+      {idea && tree && (
+        <div
+          key={idea.id}
+          data-backdrop
+          data-ready={ready}
+          className="graph absolute left-0 top-0 h-0 w-0"
+          style={{ transform: `translate(${originX}px, ${originY}px)`, "--idea": idea.color } as React.CSSProperties}
+          // A request to focus a node is spent once its text box has been left,
+          // so a node that comes back later (Undo) does not open itself for typing.
+          onBlur={(e) => {
+            if ((e.target as HTMLElement).tagName === "TEXTAREA") setFocusId(null);
+          }}
+        >
+          {/* The idea's colour, glowing softly behind it */}
+          <div aria-hidden className="graph-glow" />
+
+          {/* Wires first, so nodes sit on top of them */}
+          <svg aria-hidden className="pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1">
+            {idea.features.map((f) => {
+              const from = tree.placed.get(tree.parent.get(f.id) ?? ROOT);
+              const to = tree.placed.get(f.id);
+              if (!from || !to) return null;
+              const x1 = from.x + from.w;
+              const y1 = from.y + from.h / 2;
+              const x2 = to.x;
+              const y2 = to.y + to.h / 2;
+              const bend = (x2 - x1) * 0.55;
+              const d = `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
+              const delay = `${(tree.depth.get(f.id) ?? 1) * 70}ms`;
+              const midX = (x1 + x2) / 2;
+              const midY = (y1 + y2) / 2;
+              return (
+                // Cutting a wire removes the feature at the end of it. Hovering the wire
+                // shows the scissors in the middle of the gap, clear of every other control.
+                <g
+                  key={f.id}
+                  className="wire-group"
+                  style={{ "--hue": hueOf(f.id) } as React.CSSProperties}
+                  onClick={() => removeNode(f, false, false)}
+                >
+                  <title>
+                    {hasKids(f.id) ? "Cut this wire to delete the feature and its branches" : "Cut this wire to delete the feature"}
+                  </title>
+                  <path
+                    className="wire"
+                    pathLength={1}
+                    data-done={f.done}
+                    data-path={path.has(f.id)}
+                    style={ready ? undefined : { transitionDelay: delay }}
+                    d={d}
+                  />
+                  {/* A built feature keeps a pulse running along its wire */}
+                  {f.done && <path className="wire-flow" d={d} />}
+                  <path className="wire-hit" d={d} />
+                  <g className="wire-cut">
+                    <circle cx={midX} cy={midY} r={14} />
+                    <Scissors x={midX - 8} y={midY - 8} width={16} height={16} strokeWidth={2.4} />
+                  </g>
+                </g>
+              );
+            })}
+          </svg>
+
+          <RootNode
+            idea={idea}
+            built={built}
+            at={tree.placed.get(ROOT)}
+            selected={selected === ROOT}
+            autoFocus={focusId === ROOT}
+            register={register(ROOT)}
+            onSelect={() => setSelected(ROOT)}
+            onTitle={(title) => dispatch({ type: "updateIdea", id: idea.id, patch: { title } })}
+            onAdd={() => addNode(null)}
+          />
+
+          {idea.features.map((f) => (
+            <FeatureNode
+              key={f.id}
+              feature={f}
+              at={tree.placed.get(f.id)}
+              hue={hueOf(f.id)}
+              delay={ready ? 0 : (tree.depth.get(f.id) ?? 1) * 70}
+              branches={hasKids(f.id)}
+              selected={selected === f.id}
+              autoFocus={focusId === f.id}
+              register={register(f.id)}
+              onSelect={() => setSelected(f.id)}
+              onText={(text) =>
+                dispatch({ type: "updateFeature", ideaId: idea.id, featureId: f.id, patch: { text } })
+              }
+              onToggle={() => {
+                dispatch({ type: "updateFeature", ideaId: idea.id, featureId: f.id, patch: { done: !f.done } });
+                if (!f.done) playLand(4);
+              }}
+              onSibling={() => addNode(f.parent, f.id)}
+              onChild={() => addNode(f.id)}
+              onRemove={(quiet, refocus) => removeNode(f, quiet, refocus)}
+            />
+          ))}
+        </div>
+      )}
+
+      {!idea && (
+        <div className="absolute inset-0 grid place-items-center px-6">
+          <form
+            className="w-[min(420px,100%)] text-center"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const title = new FormData(e.currentTarget).get("title")?.toString().trim();
+              if (title) createIdea(title);
+            }}
+          >
+            <p className="font-display text-[26px] font-semibold">What's the idea?</p>
+            <input
+              name="title"
+              autoFocus
+              autoComplete="off"
+              aria-label="Name your first idea"
+              placeholder="Give it a name and press Enter"
+              className="mt-4 h-12 w-full rounded-full border border-line bg-night/70 px-5 text-center text-[16px] outline-none placeholder:text-muted focus:border-lilac"
+            />
+          </form>
+        </div>
+      )}
+
+      {controls && idea && (
+        <>
+          <IdeaPicker
+            ideas={ideas}
+            idea={idea}
+            open={pickerOpen}
+            onOpen={setPickerOpen}
+            onPick={(id) => {
+              setFocusId(null);
+              dispatch({ type: "selectIdea", id });
+            }}
+            onStep={step}
+            onCreate={createIdea}
+          />
+
+          <div className="absolute right-5 top-5 z-20 flex items-center gap-2 sm:right-7 sm:top-6">
+            <button
+              type="button"
+              aria-label="Centre the idea"
+              title="Centre"
+              onClick={() => setPan({ x: 0, y: 0 })}
+              className="press grid size-10 place-items-center rounded-full border border-line bg-night/70 text-muted backdrop-blur-sm hover:border-muted hover:text-text"
+            >
+              <LocateFixed aria-hidden className="size-[18px]" />
+            </button>
+            <HoldToDelete
+              what={deleteTarget}
+              onDone={removeIdea}
+              onTooShort={() => onToast({ id: Date.now(), message: `Keep holding to delete ${deleteTarget}` })}
+            />
+          </div>
+
+          <footer className="pointer-events-none absolute bottom-6 left-5 right-5 hidden flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-muted md:left-14 md:flex">
+            {[
+              ["Enter", "done"],
+              ["Shift Enter", "next feature"],
+              ["Tab", "branch off"],
+              ["Click a wire", "cut that feature off"],
+              ["N", "new idea"],
+              ["[  ]", "other ideas"],
+              ["Alt 1", "tasks"],
+              ["Ctrl Shift Space", "hide these"],
+            ].map(([key, label]) => (
+              <span key={key} className="inline-flex items-center gap-1.5">
+                <kbd>{key}</kbd>
+                {label}
+              </span>
+            ))}
+          </footer>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------- text that grows with what you type ---------- */
+
+interface AutoTextProps {
+  value: string;
+  placeholder: string;
+  label: string;
+  className: string;
+  autoFocus: boolean;
+  onChange: (value: string) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onFocus: () => void;
+  onBlur?: () => void;
+}
+
+function AutoText({ value, placeholder, label, className, autoFocus, onChange, onKeyDown, onFocus, onBlur }: AutoTextProps) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  useLayoutEffect(() => {
+    if (autoFocus) ref.current?.focus();
+  }, [autoFocus]);
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      aria-label={label}
+      value={value}
+      placeholder={placeholder}
+      spellCheck={false}
+      onChange={(e) => onChange(e.target.value.replace(/\n/g, " "))}
+      onKeyDown={onKeyDown}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      className={`gtext ${className}`}
+    />
+  );
+}
+
+/* ---------- the idea itself ---------- */
+
+interface RootProps {
+  idea: Idea;
+  built: number;
+  at: Placed | undefined;
+  selected: boolean;
+  autoFocus: boolean;
+  register: (el: HTMLElement | null) => void;
+  onSelect: () => void;
+  onTitle: (title: string) => void;
+  onAdd: () => void;
+}
+
+function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, onTitle, onAdd }: RootProps) {
+  const count = idea.features.length;
+  const RING = 2 * Math.PI * 17;
+  return (
+    <div
+      ref={register}
+      className="gnode groot"
+      data-selected={selected}
+      data-branch={count > 0}
+      onPointerDown={onSelect}
+      style={{ width: ROOT_W, translate: `${at?.x ?? 0}px ${at?.y ?? -48}px` }}
+    >
+      <div className="flex items-center gap-3.5">
+        {/* How much of the idea is built: the ring fills as features get ticked */}
+        <svg aria-hidden viewBox="0 0 44 44" className="size-11 flex-none">
+          <circle cx="22" cy="22" r="17" fill="none" strokeWidth="4" className="ring-track" />
+          <circle
+            cx="22"
+            cy="22"
+            r="17"
+            fill="none"
+            strokeWidth="4"
+            strokeLinecap="round"
+            className="ring-fill"
+            strokeDasharray={RING}
+            strokeDashoffset={RING * (1 - (count === 0 ? 0 : built / count))}
+            transform="rotate(-90 22 22)"
+          />
+          <text x="22" y="26.5" textAnchor="middle" className="ring-count">
+            {count}
+          </text>
+        </svg>
+        <div className="min-w-0 flex-1">
+          <AutoText
+            value={idea.title}
+            placeholder="Name the idea"
+            label="Idea title"
+            autoFocus={autoFocus}
+            className="font-display text-[21px] font-bold leading-[1.18] placeholder:font-semibold"
+            onChange={onTitle}
+            onFocus={onSelect}
+            onKeyDown={(e) => {
+              if (e.key === "Tab" && !e.shiftKey) {
+                // Tab branches off, here as everywhere: a new feature for the idea.
+                e.preventDefault();
+                onAdd();
+              } else if (e.key === "Enter" || e.key === "Escape") {
+                // Enter only finishes the name. Nothing new opens by itself.
+                e.preventDefault();
+                e.currentTarget.blur();
+              }
+            }}
+          />
+          <p className="mt-1 text-[12.5px] text-muted">
+            {count === 0
+              ? "Use + to add its first feature"
+              : built === 0
+                ? `${count} ${count === 1 ? "feature" : "features"}`
+                : `${built} of ${count} built`}
+          </p>
+        </div>
+      </div>
+      <button type="button" aria-label="Add a feature" title="Add a feature" onClick={onAdd} className="branch-add press">
+        <span>
+          <Plus aria-hidden className="size-4" strokeWidth={2.6} />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/* ---------- one feature ---------- */
+
+interface FeatureProps {
+  feature: Feature;
+  at: Placed | undefined;
+  hue: string;
+  delay: number;
+  branches: boolean;
+  selected: boolean;
+  autoFocus: boolean;
+  register: (el: HTMLElement | null) => void;
+  onSelect: () => void;
+  onText: (text: string) => void;
+  onToggle: () => void;
+  onSibling: () => void;
+  onChild: () => void;
+  onRemove: (quiet: boolean, refocus: boolean) => void;
+}
+
+function FeatureNode({
+  feature,
+  at,
+  hue,
+  delay,
+  branches,
+  selected,
+  autoFocus,
+  register,
+  onSelect,
+  onText,
+  onToggle,
+  onSibling,
+  onChild,
+  onRemove,
+}: FeatureProps) {
+  const empty = feature.text.trim() === "";
+  return (
+    <div
+      ref={register}
+      className="gnode"
+      data-done={feature.done}
+      data-selected={selected}
+      data-branch={branches}
+      onPointerDown={onSelect}
+      style={
+        {
+          width: NODE_W,
+          translate: `${at?.x ?? ROOT_W + H_GAP}px ${at?.y ?? 0}px`,
+          "--hue": hue,
+          transitionDelay: delay ? `${delay}ms` : undefined,
+        } as React.CSSProperties
+      }
+    >
+      {/* The ring where the wire arrives is also the "built" tick. Its click area is
+          much larger than the ring itself. */}
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={feature.done}
+        aria-label={`Mark "${feature.text || "this feature"}" as built`}
+        title={feature.done ? "Built. Click to undo" : "Mark as built"}
+        onClick={onToggle}
+        className="socket press"
+      >
+        <span>{feature.done && <Check aria-hidden className="size-3" strokeWidth={3.5} />}</span>
+      </button>
+      <AutoText
+        value={feature.text}
+        placeholder="A feature"
+        label="Feature"
+        autoFocus={autoFocus}
+        className="text-[14.5px] leading-[1.42]"
+        onChange={onText}
+        onFocus={onSelect}
+        onBlur={() => {
+          // An empty node left behind is just clutter.
+          if (empty && !branches) onRemove(true, false);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            if (empty) {
+              if (!branches) onRemove(true, true);
+            } else if (e.shiftKey) {
+              // Asked for explicitly: start the next feature below this one.
+              onSibling();
+            } else {
+              // Enter just finishes this feature. Nothing new opens by itself.
+              e.currentTarget.blur();
+            }
+          } else if (e.key === "Tab" && !e.shiftKey) {
+            e.preventDefault();
+            if (!empty) onChild();
+          } else if (e.key === "Backspace" && empty && !branches) {
+            e.preventDefault();
+            onRemove(true, true);
+          } else if (e.key === "Escape") e.currentTarget.blur();
+        }}
+      />
+      <button type="button" aria-label="Branch off this feature" title="Branch off" onClick={onChild} className="branch-add press">
+        <span>
+          <Plus aria-hidden className="size-4" strokeWidth={2.6} />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/* ---------- delete, by holding ---------- */
+
+function HoldToDelete({ what, onDone, onTooShort }: { what: string; onDone: () => void; onTooShort: () => void }) {
+  const [holding, setHolding] = useState(false);
+  const timer = useRef<number | null>(null);
+  const began = useRef(0);
+
+  const begin = () => {
+    if (timer.current !== null) return;
+    began.current = Date.now();
+    setHolding(true);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      setHolding(false);
+      onDone();
+    }, HOLD_MS);
+  };
+  const cancel = () => {
+    if (timer.current === null) return;
+    window.clearTimeout(timer.current);
+    timer.current = null;
+    setHolding(false);
+    // A plain click does nothing on its own, so say what the button wants.
+    if (Date.now() - began.current < 300) onTooShort();
+  };
+  useEffect(() => () => void (timer.current !== null && window.clearTimeout(timer.current)), []);
+
+  return (
+    <button
+      type="button"
+      aria-label={`Hold to delete ${what}`}
+      title={`Hold to delete ${what}`}
+      data-holding={holding}
+      onPointerDown={(e) => e.button === 0 && begin()}
+      onPointerUp={cancel}
+      onPointerLeave={cancel}
+      onPointerCancel={cancel}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && begin()}
+      onKeyUp={cancel}
+      onBlur={cancel}
+      className="hold press relative grid size-10 place-items-center overflow-hidden rounded-full border border-line bg-night/70 text-muted backdrop-blur-sm hover:border-muted hover:text-text"
+    >
+      <span aria-hidden className="hold-fill" />
+      <Trash2 aria-hidden className="relative size-[18px]" />
+    </button>
+  );
+}
+
+/* ---------- choosing which idea is on screen, and naming a new one ---------- */
+
+interface PickerProps {
+  ideas: Idea[];
+  idea: Idea;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+  onPick: (id: string) => void;
+  onStep: (by: number) => void;
+  onCreate: (title: string) => void;
+}
+
+function IdeaPicker({ ideas, idea, open, onOpen, onPick, onStep, onCreate }: PickerProps) {
+  const [name, setName] = useState("");
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const at = ideas.findIndex((i) => i.id === idea.id);
+
+  useEffect(() => {
+    if (!open) return;
+    setName("");
+    const onDown = (e: PointerEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) onOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onOpen(false);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey, true);
+    };
+  }, [open, onOpen]);
+
+  const arrow =
+    "press grid size-10 place-items-center rounded-full border border-line bg-night/70 text-muted backdrop-blur-sm hover:border-muted hover:text-text disabled:opacity-40";
+
+  return (
+    <div className="absolute left-5 top-[68px] z-20 flex items-center gap-2 md:left-14 lg:top-6">
+      <div ref={wrapRef} className="relative">
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={`Idea ${at + 1} of ${ideas.length}: ${idea.title || "untitled"}. Choose another or add one`}
+          onClick={() => onOpen(!open)}
+          className="press flex h-10 max-w-[min(220px,56vw)] items-center gap-2.5 rounded-full border border-line bg-night/70 pl-3.5 pr-2.5 text-[14px] font-medium backdrop-blur-sm hover:border-muted xl:max-w-[300px]"
+        >
+          <span className="dot" style={{ background: idea.color }} />
+          <span className="truncate">{idea.title || "Untitled idea"}</span>
+          <span className="flex-none tabular-nums text-muted">
+            {at + 1}/{ideas.length}
+          </span>
+          <ChevronDown aria-hidden className="size-4 flex-none text-muted" />
+        </button>
+        {open && (
+          <div
+            role="dialog"
+            aria-label="Your ideas"
+            className="menu absolute left-0 top-12 w-[312px]"
+            style={{ transformOrigin: "top left" }}
+          >
+            {/* A new idea starts as a name typed right here: no separate button, no extra step */}
+            <form
+              className="idea-new"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (name.trim()) onCreate(name);
+              }}
+            >
+              <Plus aria-hidden className="size-[18px] flex-none text-(--accent)" />
+              <input
+                autoFocus
+                autoComplete="off"
+                aria-label="Name a new idea"
+                placeholder="Name a new idea"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="h-11 min-w-0 flex-1 bg-transparent text-[14.5px] font-medium outline-none placeholder:font-normal placeholder:text-muted"
+              />
+              <kbd className="transition-opacity duration-150" style={{ opacity: name.trim() ? 1 : 0 }}>
+                Enter
+              </kbd>
+            </form>
+            <div className="max-h-[46vh] overflow-y-auto">
+              {ideas.map((i) => {
+                const done = i.features.filter((f) => f.done).length;
+                return (
+                  <button
+                    key={i.id}
+                    type="button"
+                    aria-current={i.id === idea.id}
+                    onClick={() => {
+                      onPick(i.id);
+                      onOpen(false);
+                    }}
+                    className="menu-item"
+                  >
+                    <span className="dot" style={{ background: i.color }} />
+                    <span className="min-w-0 flex-1 truncate">{i.title || "Untitled idea"}</span>
+                    <span className="flex-none text-[12.5px] font-normal tabular-nums text-muted">
+                      {done > 0 ? `${done}/${i.features.length}` : i.features.length}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+      <button type="button" aria-label="Previous idea" onClick={() => onStep(-1)} disabled={ideas.length < 2} className={arrow}>
+        <ChevronLeft aria-hidden className="size-[18px]" />
+      </button>
+      <button type="button" aria-label="Next idea" onClick={() => onStep(1)} disabled={ideas.length < 2} className={arrow}>
+        <ChevronRight aria-hidden className="size-[18px]" />
+      </button>
+    </div>
+  );
+}
