@@ -7,9 +7,9 @@
 **A to-do list that builds a 3D object as you finish your tasks.**
 
 Every task you tick breaks into shards, flies into a low-poly model and fills it in.
-Finish the list and the model comes alive.
+Finish the list and the model comes alive. Beside it, a node graph for planning your ideas.
 
-[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_x64-setup.exe) · [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_universal.dmg) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
+[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_x64-setup.exe) · [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_universal.dmg) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
 
 <img src="docs/hero.png" alt="Vertex: a task list beside a wireframe heart that is half filled in" />
 
@@ -29,12 +29,18 @@ Vertex is a small desktop app for Windows and macOS. One half of the window is a
 
 The object is your progress. It starts empty, colours in from the ground up as you finish tasks, and does something of its own once it is full. A finished list then clears itself and is kept in History, so the page is ready for the next one.
 
+A second workspace, **Ideas**, is for the things you have not started yet. Each idea is drawn as a graph: the idea on the left, its features wired out of it, and features of those features branching further.
+
 It lives in the system tray. Closing the window only hides it, and one key brings it back from anywhere.
+
+<img src="docs/ideas.png" alt="The Ideas workspace: an idea called Pocket roguelike with eight feature nodes wired out of it, three of them built" />
 
 ## Features
 
-- **One screen.** A list, an input and the object. No projects, no tags, no due dates.
+- **Two workspaces, nothing else.** Tasks for today, Ideas for what you want to build. No projects, no tags, no due dates.
+- **Ideas as a graph.** One idea at a time, its features as nodes on wires. Mark a feature as built and its wire starts to flow.
 - **Seven objects**, each built from several coloured parts and each with its own action and sound when full.
+- **A tour you do, not read.** The first list you see is the tour: each task asks you to try one thing and ticks itself when you have.
 - **Shards.** A ticked task breaks into low-poly fragments that scatter and get pulled into the object.
 - **Sound, made on the spot.** Adding, ticking, shards landing and the full object all have their own sounds. There are no audio files: everything is synthesised.
 - **Smart choice.** A different object every time you open the app or finish a list. Or pick one and keep it.
@@ -71,14 +77,14 @@ Each release holds two separate files, one per platform.
 
 | Platform | File | Works on |
 | --- | --- | --- |
-| **Windows** | [Vertex_0.1.2_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_x64-setup.exe) | Windows 10 and 11, 64-bit |
-| **macOS** | [Vertex_0.1.2_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
+| **Windows** | [Vertex_0.2.0_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_x64-setup.exe) | Windows 10 and 11, 64-bit |
+| **macOS** | [Vertex_0.2.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
 
 Older versions are on the [Releases](https://github.com/SatyaNagu/Vertex/releases) page.
 
 ### Windows
 
-1. Download [Vertex_0.1.2_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_x64-setup.exe) (about 2 MB).
+1. Download [Vertex_0.2.0_x64-setup.exe](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_x64-setup.exe) (about 2 MB).
 2. Run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice. Choose **More info**, then **Run anyway**.
 3. Open Vertex from the Start menu.
 
@@ -86,7 +92,7 @@ Requires Windows 10 or 11, 64-bit. Vertex uses Microsoft's WebView2, which is bu
 
 ### macOS
 
-1. Download [Vertex_0.1.2_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.1.2/Vertex_0.1.2_universal.dmg). It works on both Apple Silicon and Intel Macs.
+1. Download [Vertex_0.2.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v0.2.0/Vertex_0.2.0_universal.dmg). It works on both Apple Silicon and Intel Macs.
 2. Open it and drag **Vertex** into **Applications**.
 3. Open Vertex. The app is not notarised by Apple, so the first time macOS will refuse to open it. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
 
@@ -94,6 +100,20 @@ Requires macOS 12 or newer.
 
 On a Mac the tray icon lives in the menu bar, the tray's login option is called **Open at login**, and `F8` usually needs the `fn` key held unless you have set the function keys to act as standard keys. The Mac build is produced automatically and has not been tested on real hardware by the author, so please [report](https://github.com/SatyaNagu/Vertex/issues) anything that misbehaves.
 ## User guide
+
+### The tour
+
+The first time Vertex opens, your list is already written. It is the tour. There are no screens to click through: every task on it asks you to try one thing in the app.
+
+- A task with a **dashed ring** ticks itself the moment you have done what it says. Press `F8` twice and the F8 task breaks into shards on its own.
+- The next task to try shows a short note underneath, and the control it is about pulses a few times.
+- The object fills in as you go, so finishing the tour finishes your first list: the object comes alive and the list clears itself into History.
+
+<img src="docs/tour.png" alt="The tour: a list of tasks with dashed rings, the next one explaining the F8 key, beside a heart that has started to fill" />
+
+You can do the tasks in any order, tick one by hand to skip it, or delete them all. Ideas has a tour of its own: an idea called **Start here** whose features are its own instructions.
+
+To see it again, open the object menu in the top-right corner and choose **Replay the tour**. It goes to the top of your list and leaves your own tasks alone.
 
 ### The list
 
@@ -124,9 +144,35 @@ The clock button beside the object picker opens History: every finished list, ne
 
 <img src="docs/history.png" alt="The History panel listing finished lists by date" />
 
+### Ideas
+
+The **Tasks / Ideas** switch at the top of the window opens the second workspace. So does `Alt` + `2`, and `Alt` + `1` takes you back.
+
+Ideas is for things you want to make and the features you want them to have. An idea is drawn as a graph. The idea is the node on the left, and every feature is a node wired out of it. A feature can have features of its own, so a branch goes as deep as you need. Only one idea is on screen at a time.
+
+| To do this | Do this |
+| --- | --- |
+| Name the idea | Click its title and type |
+| Add a feature | Point at the idea and click the **+** on its right edge, or press `Tab` in its title |
+| Add the next feature | Press `Shift` + `Enter` while typing a feature |
+| Branch off a feature | Point at it and click the **+** on its right edge, or press `Tab` while typing it |
+| Finish typing | Press `Enter` |
+| Mark a feature as built | Click the ring on its left. Click again to undo |
+| Delete a feature | Point at its wire and click the scissors. Anything branching from it goes too. **Undo** brings it back |
+| Delete the whole idea | Hold the bin button in the top-right corner until it fills, then **Undo** if you change your mind |
+| Move around | Drag the background or scroll. The target button beside the bin centres the idea again |
+
+The ring on the idea counts how many features are built. A built feature's wire keeps flowing, so you can see at a glance which branches are done.
+
+**More than one idea.** The pill in the top-left corner shows the current idea. Click it, or press `N`, to see all of them. Type a name in the box at the top of that list and press `Enter` to start a new idea. The arrows beside the pill, or `[` and `]`, step through your ideas.
+
+<img src="docs/ideas-list.png" width="620" alt="The list of ideas open, with a new idea being named at the top" />
+
+Ideas are saved on your computer with everything else. The 3D object is switched off while you are in Ideas, so it costs nothing there.
+
 ### A cleaner screen
 
-`Ctrl` + `Shift` + `Space` hides the object picker, the History button and the row of key hints. Press it again to bring them back. Your choice is remembered.
+`Ctrl` + `Shift` + `Space` hides the workspace switch, the object picker, the History button and the row of key hints. Press it again to bring them back. Your choice is remembered.
 
 <img src="docs/clean.png" alt="Vertex with its on-screen controls hidden" />
 
@@ -159,6 +205,18 @@ Untick it if you want Vertex to stay open beside your other windows. It then beh
 | `Ctrl` + `Shift` + `Space` | Hide or show the on-screen controls |
 | `F8` | Show or hide the whole app, from anywhere |
 | `Esc` | Close a menu or panel, or leave the new-task box |
+| `Alt` + `1`, `Alt` + `2` | Switch to Tasks or Ideas |
+
+In Ideas:
+
+| Key | What it does |
+| --- | --- |
+| `Enter` | Finish typing |
+| `Shift` + `Enter` | Add the next feature |
+| `Tab` | Branch off the feature you are typing |
+| `Backspace` on an empty feature | Remove it |
+| `N` | Open the list of ideas and name a new one |
+| `[` `]` | Previous or next idea |
 
 ## How it is built
 
@@ -180,7 +238,8 @@ A few things worth knowing about how it works:
 - **Each object owns its action.** An object gets a clock that starts when it becomes full and decides for itself what to move. It announces key moments, such as a heartbeat or a sword slash, and the sound engine plays the matching sound.
 - **Sound is synthesised.** Oscillators and filtered noise are shaped into pops, cracks, notes, a rocket rumble, bubbling and a heartbeat. Each task in a row lands one note higher on a pentatonic scale.
 - **Shards are plain page elements.** A ticked task spawns a handful of clipped triangles that are animated from the list to the object's place on screen.
-- **Storage is local.** The list, settings and History are saved in the app's own local storage on your machine.
+- **The idea graph is laid out, not placed.** Features are stored as a flat list where each one names its parent. A tidy-tree pass measures every node and gives it a position, and the wires are SVG curves drawn between them, so the graph rearranges itself as you type.
+- **Storage is local.** The list, your ideas, settings and History are saved in the app's own local storage on your machine.
 - **The shell is small.** The Rust side creates the tray icon and menu, hides the window instead of closing it, keeps the app to a single running copy, and registers `F8`.
 
 ## Build it yourself
@@ -208,11 +267,11 @@ The installer is written to `src-tauri/target/release/bundle/nsis/`.
 
 ### Publishing a release
 
-Releases build themselves. Push a version tag and GitHub builds the Windows installer from source and attaches it to a new release:
+Releases build themselves. Push a version tag and GitHub builds the Windows installer and the Mac disk image from source and attaches them to a new release:
 
 ```bash
-git tag v0.2.0
-git push origin v0.2.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first, so the installers carry the same number, and update the two download links near the top of this page.
@@ -223,18 +282,21 @@ Each release gets two files: a Windows installer and a Mac disk image. If one pl
 
 ```text
 src/
-  App.tsx                 the single screen: list, input, keys, finish flow
+  App.tsx                 the window: the task list, the workspace switch, keys, finish flow
   components/
+    Board.tsx             the Ideas workspace: the node graph, wires, idea picker
     Viewport.tsx          the 3D scene: camera, floor, fill, burst, dust
     TaskRow.tsx           one task: tick, rename, drag, delete
-    ObjectMenu.tsx        the object picker and Smart choice
+    ObjectMenu.tsx        the object picker, Smart choice, Smart hide, Replay the tour
     HistoryPanel.tsx      finished lists
     Toast.tsx             messages with Undo
   three/
     fillable.ts           wireframe meshes that colour in from the ground up
     objects.ts            the seven objects and what each does when full
   lib/
-    store.ts              tasks, settings, History, saving
+    store.ts              tasks, ideas, settings, History, saving
+    tour.ts               the tour: its tasks, their notes, and the Start here idea
+    env.ts                whether this is the desktop app, and whether it is a Mac
     sound.ts              every sound, synthesised
     shards.ts             the fragments that fly into the object
 src-tauri/

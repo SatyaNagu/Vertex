@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- **Ideas.** A second workspace beside the task list, for planning what you want to build. Each idea is a node graph: the idea on the left, its features wired out of it, and features that branch into more features. Switch with the Tasks / Ideas control at the top, or `Alt` + `1` and `Alt` + `2`.
+- One idea is on screen at a time. The pill in the top-left corner lists them all and is where a new idea is named; `[` and `]` step through them.
+- Mark a feature as built and its wire keeps flowing. The ring on the idea counts what is built.
+- Cut a wire to delete the feature at the end of it. Hold the bin to delete a whole idea. Both can be undone.
+- The 3D object is switched off while Ideas is open.
+- **A tour.** A first install opens on a list that is the tour: each task asks you to try one thing (tick, add, `F8`, the object menu, sound, hiding the controls, Ideas) and ticks itself when you have. Finishing it finishes your first list. **Replay the tour** in the object menu brings it back.
+- A first install now starts with the tour instead of sample tasks, and opens on the heart.
+- Mac builds now use GitHub's Intel build machines, which are not in short supply the way the Apple Silicon ones are. The app is still universal.
+
 ## 0.1.2
 
 - **macOS.** Vertex is now built for Mac as well, as one disk image that runs on Apple Silicon and Intel. On a Mac, clicking the Dock icon brings the window back, the tray option is called Open at login, and Backspace removes the selected task.
