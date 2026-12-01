@@ -6,9 +6,19 @@ on:
   push:
     tags:
       - "v*"
+  # Run it by hand for an existing tag, for example when one platform's build
+  # could not get a machine the first time. Assets are added to the same release.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to build, such as v0.1.2
+        required: true
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   create:
@@ -21,7 +31,6 @@ jobs:
         id: release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
           cat > notes.md <<'EOF'
@@ -35,7 +44,12 @@ jobs:
 
           **How to use it:** see the [README](https://github.com/SatyaNagu/Vertex#readme) for the user guide and keyboard shortcuts.
           EOF
-          gh release create "$TAG" --repo "$REPO" --title "Vertex $TAG" --notes-file notes.md
+          # A release that already exists is reused, so a re-run only adds what is missing.
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            echo "Release $TAG already exists; adding to it."
+          else
+            gh release create "$TAG" --repo "$REPO" --title "Vertex $TAG" --notes-file notes.md
+          fi
           echo "id=$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id)" >> "$GITHUB_OUTPUT"
 
   build:
@@ -57,6 +71,8 @@ jobs:
     steps:
       - name: Check out the code
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
