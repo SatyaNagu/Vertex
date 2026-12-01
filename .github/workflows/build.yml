@@ -31,17 +31,19 @@ jobs:
             os: windows-latest
             targets: ""
             args: ""
+          # The Intel machines: the Apple Silicon ones are often all taken, and a
+          # job that never gets one is cancelled. The build is universal either way.
           - name: macOS
-            os: macos-latest
+            os: macos-15-intel
             targets: aarch64-apple-darwin,x86_64-apple-darwin
             args: --target universal-apple-darwin --bundles app,dmg
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
