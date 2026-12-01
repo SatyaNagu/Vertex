@@ -15,6 +15,11 @@ on:
       - "vite.config.ts"
       - ".github/workflows/**"
 
+# A newer push replaces a check that is still running.
+concurrency:
+  group: build-check
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build for ${{ matrix.name }}
@@ -64,4 +69,8 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          tail -n 60 build.log | while IFS= read -r line; do echo "::error::${line}"; done
+          # One annotation holding the end of the log, with colour codes removed.
+          strip() { sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | tr -d '\r'; }
+          join() { awk 'BEGIN { ORS = "%0A" } { gsub(/%/, "%25"); print }'; }
+          echo "::error title=Errors in the log::$(strip < build.log | grep -n -i -E 'error|failed|panicked|cannot|not found' | tail -n 30 | join)"
+          echo "::error title=End of the log::$(strip < build.log | tail -n 45 | join)"
