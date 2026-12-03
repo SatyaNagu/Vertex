@@ -81,8 +81,8 @@ export type Action =
   | { type: "updateIdea"; id: string; patch: Partial<Pick<Idea, "title">> }
   | { type: "removeIdea"; id: string }
   | { type: "restoreIdea"; idea: Idea; index: number }
-  /** Add an empty node under `parent`, placed after the sibling `after` (or last). */
-  | { type: "addFeature"; ideaId: string; id: string; parent: string | null; after?: string | null }
+  /** Add an empty node under `parent`: after the sibling `after`, in front of the sibling `before`, or last. */
+  | { type: "addFeature"; ideaId: string; id: string; parent: string | null; after?: string | null; before?: string | null }
   /** Replace an idea's whole tree (used by Undo). */
   | { type: "setFeatures"; ideaId: string; features: Feature[] }
   | { type: "updateFeature"; ideaId: string; featureId: string; patch: Partial<Pick<Feature, "text" | "done">> }
@@ -252,8 +252,10 @@ function reducer(state: State, action: Action): State {
       return updateIdea(state, action.ideaId, (idea) => {
         const node: Feature = { id: action.id, text: "", done: false, parent: action.parent };
         const features = idea.features.slice();
-        const at = action.after ? features.findIndex((f) => f.id === action.after) : -1;
-        if (at >= 0) features.splice(at + 1, 0, node);
+        const after = action.after ? features.findIndex((f) => f.id === action.after) : -1;
+        const before = action.before ? features.findIndex((f) => f.id === action.before) : -1;
+        if (after >= 0) features.splice(after + 1, 0, node);
+        else if (before >= 0) features.splice(before, 0, node);
         else features.push(node);
         return { ...idea, features };
       });

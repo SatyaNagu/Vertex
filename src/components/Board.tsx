@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CornerDownRight,
   LocateFixed,
+  PenLine,
   Plus,
   Scissors,
   Trash2,
@@ -15,8 +16,33 @@ import { playAdd, playLand } from "../lib/sound";
 import type { ToastData } from "./Toast";
 
 const ROOT = "root";
-/** The slot at the end of the idea's features that adds a new one. It is laid out like a feature, but it is not one. */
-const ADD = "add-slot";
+/** While a wire is being pulled, the place the new feature will land. It is laid out like a feature, but it is not one. */
+const SEED = "seed";
+/** How far the pointer has to travel before a press on a socket counts as pulling a wire. */
+const PULL_SLOP = 6;
+
+/** A wire being pulled out of a node, in graph coordinates. */
+interface Pull {
+  from: string;
+  x: number;
+  y: number;
+  /** Where the press began, on screen. */
+  sx: number;
+  sy: number;
+  moved: boolean;
+}
+
+type Way = "up" | "right" | "down" | "left";
+
+/** One choice in the radial menu. */
+interface Slice {
+  way: Way;
+  label: string;
+  icon: React.ReactNode;
+  danger?: boolean;
+  off?: boolean;
+  run: () => void;
+}
 const ROOT_W = 292;
 const NODE_W = 252;
 /** Room between a node and what branches from it: the wires need space to curve. */
@@ -119,6 +145,8 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
   const [focusId, setFocusId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [pull, setPull] = useState<Pull | null>(null);
+  const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const grab = useRef<{ x: number; y: number } | null>(null);
 
   // A different idea starts centred, with nothing selected, and draws itself in.
@@ -127,6 +155,8 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     setPan({ x: 0, y: 0 });
     setReady(false);
     setSelected(null);
+    setPull(null);
+    setMenu(null);
   }, [currentId]);
 
   useEffect(() => {
@@ -157,14 +187,33 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     return () => window.clearTimeout(id);
   }, [ready, currentId]);
 
-  // The add slot is laid out as the last of the idea's own features.
-  const tree = useMemo(
-    () =>
-      idea
-        ? layout(controls ? [...idea.features, { id: ADD, text: "", done: false, parent: null }] : idea.features, heights)
-        : null,
-    [idea, heights, controls],
-  );
+  // A wire being pulled out of a node grows a new feature there. Once the wire
+  // has really been pulled, a seed marks where the feature will land: among the
+  // node's branches, at the height the wire is held. The tree makes room for it.
+  const pullParent = pull ? (pull.from === ROOT ? null : pull.from) : null;
+  const seeding = pull?.moved === true && idea !== null;
+  let seedBefore: string | null = null;
+  if (seeding && pull && idea) {
+    // Measured on the tree as it stands without the seed, so the seed cannot chase itself.
+    const still = layout(idea.features, heights);
+    seedBefore =
+      idea.features
+        .filter((f) => f.parent === pullParent)
+        .find((f) => {
+          const at = still.placed.get(f.id);
+          return at !== undefined && at.y + at.h / 2 > pull.y;
+        })?.id ?? null;
+  }
+  const tree = useMemo(() => {
+    if (!idea) return null;
+    if (!seeding) return layout(idea.features, heights);
+    const list = idea.features.slice();
+    const at = seedBefore ? list.findIndex((f) => f.id === seedBefore) : -1;
+    const seed: Feature = { id: SEED, text: "", done: false, parent: pullParent };
+    if (at >= 0) list.splice(at, 0, seed);
+    else list.push(seed);
+    return layout(list, heights);
+  }, [idea, heights, seeding, pullParent, seedBefore]);
 
   /** Create an idea from a name. Its first feature is added when you ask for one. */
   const createIdea = (title: string) => {
@@ -182,10 +231,10 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     dispatch({ type: "selectIdea", id: ideas[(at + by + ideas.length) % ideas.length].id });
   };
 
-  const addNode = (parent: string | null, after?: string | null) => {
+  const addNode = (parent: string | null, after?: string | null, before?: string | null) => {
     if (!idea) return;
     const id = uid();
-    dispatch({ type: "addFeature", ideaId: idea.id, id, parent, after });
+    dispatch({ type: "addFeature", ideaId: idea.id, id, parent, after, before });
     setFocusId(id);
     playAdd();
   };
@@ -277,6 +326,7 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
         act.move(e.key);
       } else if (e.key === "Escape") {
         setSelected(null);
+        setPull(null);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -343,12 +393,104 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
 
   const deleteTarget = `the idea "${idea?.title || "untitled"}"`;
 
+  // Every wire between the idea and a built feature carries the flow, so the
+  // pulse runs the whole way from the idea out to what is built.
+  const flowing = new Set<string>();
+  if (tree && idea) {
+    for (const f of idea.features) {
+      if (!f.done) continue;
+      for (let at: string | undefined = f.id; at && at !== ROOT && !flowing.has(at); at = tree.parent.get(at)) flowing.add(at);
+    }
+  }
+
+  /* Pulling a wire out of a node's socket grows a new feature from that node. */
+  const toGraph = (clientX: number, clientY: number) => {
+    const box = boardRef.current!.getBoundingClientRect();
+    return { x: clientX - box.left - originX, y: clientY - box.top - originY };
+  };
+  const startPull = (from: string) => (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    (document.activeElement as HTMLElement | null)?.blur();
+    boardRef.current?.setPointerCapture(e.pointerId);
+    setSelected(from);
+    setMenu(null);
+    setPull({ from, ...toGraph(e.clientX, e.clientY), sx: e.clientX, sy: e.clientY, moved: false });
+  };
+  const endPull = () => {
+    if (!pull) return;
+    setPull(null);
+    // Let go back on the node the wire came from: nothing grows.
+    const home = tree?.placed.get(pull.from);
+    const onHome = home && pull.x >= home.x && pull.x <= home.x + home.w && pull.y >= home.y && pull.y <= home.y + home.h;
+    if (pull.moved && onHome) return;
+    // A plain click on the socket adds at the end; a pulled wire adds where it was dropped.
+    addNode(pullParent, undefined, pull.moved ? seedBefore : null);
+  };
+
+  /* Right-click a node for its radial menu: one choice in each direction. */
+  const openMenu = (id: string) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const box = boardRef.current!.getBoundingClientRect();
+    const clamp = (v: number, low: number, high: number) => Math.min(Math.max(v, low), Math.max(low, high));
+    setSelected(id);
+    setMenu({ id, x: clamp(e.clientX - box.left, 170, box.width - 170), y: clamp(e.clientY - box.top, 124, box.height - 124) });
+  };
+  const menuOn = menu && idea ? (idea.features.find((f) => f.id === menu.id) ?? null) : null;
+  const menuUsable = menuOn !== null && menuOn.text.trim() !== "";
+  const slices: Slice[] = !menu || !idea
+    ? []
+    : menuOn
+      ? [
+          {
+            way: "up",
+            label: menuOn.done ? "Not built" : "Built",
+            icon: <Check aria-hidden className="size-4" strokeWidth={2.8} />,
+            off: !menuUsable,
+            run: () => {
+              dispatch({ type: "updateFeature", ideaId: idea.id, featureId: menuOn.id, patch: { done: !menuOn.done } });
+              if (!menuOn.done) playLand(4);
+            },
+          },
+          {
+            way: "right",
+            label: "Branch",
+            icon: <CornerDownRight aria-hidden className="size-4" strokeWidth={2.4} />,
+            off: !menuUsable,
+            run: () => addNode(menuOn.id),
+          },
+          {
+            way: "down",
+            label: "Add below",
+            icon: <Plus aria-hidden className="size-4" strokeWidth={2.4} />,
+            off: !menuUsable,
+            run: () => addNode(menuOn.parent, menuOn.id),
+          },
+          {
+            way: "left",
+            label: "Delete",
+            icon: <Trash2 aria-hidden className="size-4" strokeWidth={2.2} />,
+            danger: true,
+            run: () => removeNode(menuOn, false, false),
+          },
+        ]
+      : [
+          { way: "up", label: "Rename", icon: <PenLine aria-hidden className="size-4" strokeWidth={2.2} />, run: () => setFocusId(ROOT) },
+          { way: "right", label: "Add feature", icon: <Plus aria-hidden className="size-4" strokeWidth={2.4} />, run: () => addNode(null) },
+          { way: "left", label: "Delete idea", icon: <Trash2 aria-hidden className="size-4" strokeWidth={2.2} />, danger: true, run: removeIdea },
+        ];
+
   return (
     <div
       ref={boardRef}
       data-backdrop
       className="board absolute inset-0 touch-none overflow-hidden"
-      style={{ backgroundPosition: `${originX}px ${originY}px`, cursor: panning ? "grabbing" : "default" }}
+      data-pulling={pull !== null || undefined}
+      style={{ backgroundPosition: `${originX}px ${originY}px`, cursor: panning || pull ? "grabbing" : "default" }}
+      // The engine's own right-click menu has Reload in it, which would be a surprise here.
+      onContextMenu={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         if (!onBackdrop(e.target) || e.button !== 0) return;
         (document.activeElement as HTMLElement | null)?.blur();
@@ -357,15 +499,23 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
         grab.current = { x: e.clientX - pan.x, y: e.clientY - pan.y };
       }}
       onPointerMove={(e) => {
+        if (pull) {
+          const at = toGraph(e.clientX, e.clientY);
+          const far = Math.hypot(e.clientX - pull.sx, e.clientY - pull.sy) > PULL_SLOP;
+          setPull((now) => now && { ...now, ...at, moved: now.moved || far });
+          return;
+        }
         if (!grab.current) return;
         setPanning(true);
         setPan({ x: e.clientX - grab.current.x, y: e.clientY - grab.current.y });
       }}
       onPointerUp={() => {
+        if (pull) return endPull();
         grab.current = null;
         setPanning(false);
       }}
       onPointerCancel={() => {
+        setPull(null);
         grab.current = null;
         setPanning(false);
       }}
@@ -389,18 +539,6 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
 
           {/* Wires first, so nodes sit on top of them */}
           <svg aria-hidden className="pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1">
-            {(() => {
-              // A faint dashed wire to the add slot.
-              const from = tree.placed.get(ROOT);
-              const to = tree.placed.get(ADD);
-              if (!controls || !from || !to) return null;
-              const x1 = from.x + from.w;
-              const y1 = from.y + from.h / 2;
-              const x2 = to.x;
-              const y2 = to.y + to.h / 2;
-              const bend = (x2 - x1) * 0.55;
-              return <path className="wire-add" d={`M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`} />;
-            })()}
             {idea.features.map((f) => {
               const from = tree.placed.get(tree.parent.get(f.id) ?? ROOT);
               const to = tree.placed.get(f.id);
@@ -429,13 +567,13 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
                   <path
                     className="wire"
                     pathLength={1}
-                    data-done={f.done}
+                    data-done={flowing.has(f.id)}
                     data-path={path.has(f.id)}
                     style={ready ? undefined : { transitionDelay: delay }}
                     d={d}
                   />
-                  {/* A built feature keeps a pulse running along its wire */}
-                  {f.done && <path className="wire-flow" d={d} />}
+                  {/* The pulse runs along every wire from the idea to a built feature */}
+                  {flowing.has(f.id) && <path className="wire-flow" d={d} />}
                   <path className="wire-hit" d={d} />
                   <g className="wire-cut">
                     <circle cx={midX} cy={midY} r={14} />
@@ -444,6 +582,21 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
                 </g>
               );
             })}
+            {(() => {
+              // The wire in your hand, from the socket it was pulled out of.
+              const from = pull?.moved ? tree.placed.get(pull.from) : undefined;
+              if (!pull || !from) return null;
+              const x1 = from.x + from.w;
+              const y1 = from.y + from.h / 2;
+              const bend = Math.max(46, Math.abs(pull.x - x1) * 0.55);
+              const hue = pull.from === ROOT ? hueOf(SEED) : hueOf(pull.from);
+              return (
+                <g style={{ "--hue": hue } as React.CSSProperties}>
+                  <path className="wire-live" d={`M ${x1} ${y1} C ${x1 + bend} ${y1}, ${pull.x - bend} ${pull.y}, ${pull.x} ${pull.y}`} />
+                  <circle className="wire-tip" cx={pull.x} cy={pull.y} r={6} />
+                </g>
+              );
+            })()}
           </svg>
 
           <RootNode
@@ -456,20 +609,25 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
             onSelect={() => setSelected(ROOT)}
             onTitle={(title) => dispatch({ type: "updateIdea", id: idea.id, patch: { title } })}
             onAdd={() => addNode(null)}
+            onPull={startPull(ROOT)}
+            onMenu={openMenu(ROOT)}
           />
 
-          {/* Always there, at the end of the idea's features: the obvious place to add one */}
-          {controls && tree.placed.get(ADD) && (
-            <button
-              type="button"
-              ref={register(ADD)}
-              className="gnode gadd press"
-              onClick={() => addNode(null)}
-              style={{ width: NODE_W, translate: `${tree.placed.get(ADD)!.x}px ${tree.placed.get(ADD)!.y}px` }}
+          {/* Where the wire being pulled will put its new feature */}
+          {seeding && tree.placed.get(SEED) && (
+            <div
+              aria-hidden
+              className="gnode gseed"
+              style={
+                {
+                  width: NODE_W,
+                  translate: `${tree.placed.get(SEED)!.x}px ${tree.placed.get(SEED)!.y}px`,
+                  "--hue": hueOf(SEED),
+                } as React.CSSProperties
+              }
             >
-              <Plus aria-hidden className="size-4 flex-none" strokeWidth={2.4} />
-              {idea.features.length === 0 ? "Add the first feature" : "Add a feature"}
-            </button>
+              New feature
+            </div>
           )}
 
           {idea.features.map((f) => (
@@ -494,6 +652,8 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
               onSibling={() => addNode(f.parent, f.id)}
               onChild={() => addNode(f.id)}
               onRemove={(quiet, refocus) => removeNode(f, quiet, refocus)}
+              onPull={startPull(f.id)}
+              onMenu={openMenu(f.id)}
             />
           ))}
         </div>
@@ -554,21 +714,10 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
             />
           </div>
 
-          <ActionDock
-            name={current ? current.text : idea.title}
-            kind={current ? "Feature" : "Idea"}
-            color={current ? hueOf(current.id) : idea.color}
-            onFeature={current !== null}
-            usable={current === null || usable}
-            built={current?.done ?? false}
-            onAdd={act.add}
-            onBranch={act.branch}
-            onBuilt={act.built}
-            onRemove={act.remove}
-          />
-
-          <footer className="pointer-events-none absolute inset-x-5 bottom-5 hidden flex-wrap justify-center gap-x-5 gap-y-2 text-[12.5px] text-muted md:flex">
+          <footer className="pointer-events-none absolute bottom-6 left-5 right-44 hidden flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-muted md:left-14 md:flex">
             {[
+              ["Pull a dot", "new feature"],
+              ["Right-click", "actions"],
               ["Enter", "type"],
               ["↑ ↓ ← →", "move"],
               ["N", "new idea"],
@@ -584,6 +733,117 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
           </footer>
         </>
       )}
+
+      {menu && idea && (
+        <RadialMenu
+          x={menu.x}
+          y={menu.y}
+          color={menuOn ? hueOf(menuOn.id) : idea.color}
+          slices={slices}
+          onClose={() => setMenu(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+/* ---------- the radial menu ---------- */
+
+interface RadialProps {
+  x: number;
+  y: number;
+  color: string;
+  slices: Slice[];
+  onClose: () => void;
+}
+
+/**
+ * A menu you answer with a direction rather than by hunting for a button. Each
+ * choice owns a quarter of the circle, so the target is as big as it can be and
+ * no two choices sit beside each other: Delete is on the far side from Branch.
+ * Move towards a choice and click, or press its arrow key.
+ */
+function RadialMenu({ x, y, color, slices, onClose }: RadialProps) {
+  const [hot, setHot] = useState<Way | null>(null);
+  const [angle, setAngle] = useState(0);
+  const centre = useRef<HTMLDivElement>(null);
+
+  /** The choice a point on screen is aimed at, if it is far enough out to mean one. */
+  const aim = (clientX: number, clientY: number) => {
+    const box = centre.current?.getBoundingClientRect();
+    if (!box) return { way: null, degrees: 0 };
+    const dx = clientX - box.left;
+    const dy = clientY - box.top;
+    const degrees = (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (Math.hypot(dx, dy) < 22) return { way: null, degrees };
+    const way: Way = degrees >= -45 && degrees < 45 ? "right" : degrees >= 45 && degrees < 135 ? "down" : degrees >= -135 && degrees < -45 ? "up" : "left";
+    return { way: slices.some((s) => s.way === way && !s.off) ? way : null, degrees };
+  };
+  const choose = (way: Way | null) => {
+    const slice = slices.find((s) => s.way === way && !s.off);
+    onClose();
+    slice?.run();
+  };
+
+  const latest = useRef({ choose, onClose });
+  latest.current = { choose, onClose };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const way = ({ ArrowUp: "up", ArrowRight: "right", ArrowDown: "down", ArrowLeft: "left" } as Record<string, Way>)[e.key];
+      if (!way && e.key !== "Escape") return;
+      // The menu answers these keys; nothing behind it should hear them.
+      e.preventDefault();
+      e.stopPropagation();
+      if (way) latest.current.choose(way);
+      else latest.current.onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  return (
+    // A veil over the whole board: while the menu is open, a click anywhere answers it.
+    <div
+      className="pie-veil"
+      onPointerMove={(e) => {
+        const at = aim(e.clientX, e.clientY);
+        setHot(at.way);
+        setAngle(at.degrees);
+      }}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        choose(aim(e.clientX, e.clientY).way);
+      }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      <div
+        role="menu"
+        aria-label="Actions"
+        className="pie"
+        style={{ left: x, top: y, "--c": color, "--a": `${angle}deg` } as React.CSSProperties}
+      >
+        <div ref={centre} className="pie-centre" />
+        <div aria-hidden className="pie-ring" />
+        <div aria-hidden className="pie-needle" data-on={hot !== null} />
+        {slices.map((slice) => (
+          <div
+            key={slice.way}
+            role="menuitem"
+            aria-disabled={slice.off || undefined}
+            className="pie-chip"
+            data-way={slice.way}
+            data-hot={hot === slice.way}
+            data-danger={slice.danger || undefined}
+          >
+            {slice.icon}
+            {slice.label}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -642,9 +902,11 @@ interface RootProps {
   onSelect: () => void;
   onTitle: (title: string) => void;
   onAdd: () => void;
+  onPull: (e: React.PointerEvent) => void;
+  onMenu: (e: React.MouseEvent) => void;
 }
 
-function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, onTitle, onAdd }: RootProps) {
+function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, onTitle, onAdd, onPull, onMenu }: RootProps) {
   const count = idea.features.length;
   const RING = 2 * Math.PI * 17;
   return (
@@ -654,6 +916,7 @@ function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, on
       data-selected={selected}
       data-branch={count > 0}
       onPointerDown={onSelect}
+      onContextMenu={onMenu}
       style={{ width: ROOT_W, translate: `${at?.x ?? 0}px ${at?.y ?? -48}px` }}
     >
       <div className="flex items-center gap-3.5">
@@ -699,92 +962,23 @@ function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, on
           />
           <p className="mt-1 text-[12.5px] text-muted">
             {count === 0
-              ? "No features yet"
+              ? "Pull the dot out to add a feature"
               : built === 0
                 ? `${count} ${count === 1 ? "feature" : "features"}`
                 : `${built} of ${count} built`}
           </p>
         </div>
       </div>
-    </div>
-  );
-}
-
-/* ---------- the action bar ---------- */
-
-interface DockProps {
-  /** What the buttons act on, in words. */
-  name: string;
-  kind: "Idea" | "Feature";
-  color: string;
-  /** A feature is selected, as opposed to the idea itself. */
-  onFeature: boolean;
-  /** The selected feature has text, so it can be branched from, ticked and added after. */
-  usable: boolean;
-  built: boolean;
-  onAdd: () => void;
-  onBranch: () => void;
-  onBuilt: () => void;
-  onRemove: () => void;
-}
-
-/**
- * One labelled button for everything you can do to what is selected, each with
- * its key printed on it. It sits in one place, clear of the graph, so nothing
- * is hidden behind a hover and no two buttons crowd each other.
- */
-function ActionDock({ name, kind, color, onFeature, usable, built, onAdd, onBranch, onBuilt, onRemove }: DockProps) {
-  // Pressing a button must not take the cursor out of the box being typed in.
-  const keepFocus = (e: React.MouseEvent) => e.preventDefault();
-  return (
-    <div role="toolbar" aria-label={`Actions for ${kind === "Idea" ? "the idea" : "the selected feature"}`} className="dock">
-      <span className="dock-target" title={name}>
-        <span className="dot" style={{ background: color }} />
-        <span className="dock-kind">{kind}</span>
-        <span className="truncate">{name.trim() || (kind === "Idea" ? "Untitled idea" : "New feature")}</span>
-      </span>
-      <button type="button" className="dock-btn press" onMouseDown={keepFocus} onClick={onAdd} disabled={!usable}>
-        <Plus aria-hidden className="size-4" strokeWidth={2.4} />
-        {onFeature ? "Add below" : "Add feature"}
-        <kbd>Shift Enter</kbd>
-      </button>
+      {/* The socket features are pulled out of. With none yet, it beckons. */}
       <button
         type="button"
-        className="dock-btn press"
-        onMouseDown={keepFocus}
-        onClick={onBranch}
-        disabled={!onFeature || !usable}
-        title={onFeature ? undefined : "Select a feature first"}
-      >
-        <CornerDownRight aria-hidden className="size-4" strokeWidth={2.4} />
-        Branch
-        <kbd>Tab</kbd>
-      </button>
-      <button
-        type="button"
-        className="dock-btn press"
-        aria-pressed={built}
-        onMouseDown={keepFocus}
-        onClick={onBuilt}
-        disabled={!onFeature || !usable}
-        title={onFeature ? undefined : "Select a feature first"}
-      >
-        <Check aria-hidden className="size-4" strokeWidth={2.8} />
-        {built ? "Built" : "Mark built"}
-        <kbd>Space</kbd>
-      </button>
-      <button
-        type="button"
-        className="dock-btn dock-danger press"
-        onMouseDown={keepFocus}
-        onClick={onRemove}
-        disabled={!onFeature}
-        title={onFeature ? undefined : "Select a feature first"}
-      >
-        <Trash2 aria-hidden className="size-4" strokeWidth={2.2} />
-        Delete
-        <kbd>Del</kbd>
-      </button>
+        tabIndex={-1}
+        aria-label="Add a feature"
+        title="Drag a wire out, or click, to add a feature"
+        className="pin"
+        data-invite={count === 0 || undefined}
+        onPointerDown={onPull}
+      />
     </div>
   );
 }
@@ -806,6 +1000,8 @@ interface FeatureProps {
   onSibling: () => void;
   onChild: () => void;
   onRemove: (quiet: boolean, refocus: boolean) => void;
+  onPull: (e: React.PointerEvent) => void;
+  onMenu: (e: React.MouseEvent) => void;
 }
 
 function FeatureNode({
@@ -823,6 +1019,8 @@ function FeatureNode({
   onSibling,
   onChild,
   onRemove,
+  onPull,
+  onMenu,
 }: FeatureProps) {
   const empty = feature.text.trim() === "";
   return (
@@ -833,6 +1031,7 @@ function FeatureNode({
       data-selected={selected}
       data-branch={branches}
       onPointerDown={onSelect}
+      onContextMenu={onMenu}
       style={
         {
           width: NODE_W,
@@ -888,11 +1087,16 @@ function FeatureNode({
           } else if (e.key === "Escape") e.currentTarget.blur();
         }}
       />
-      <button type="button" aria-label="Branch off this feature" title="Branch off" onClick={onChild} className="branch-add press">
-        <span>
-          <Plus aria-hidden className="size-4" strokeWidth={2.6} />
-        </span>
-      </button>
+      {/* The socket a branch is pulled out of */}
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Branch off this feature"
+        title="Drag a wire out, or click, to branch off"
+        className="pin"
+        data-off={empty || undefined}
+        onPointerDown={onPull}
+      />
     </div>
   );
 }

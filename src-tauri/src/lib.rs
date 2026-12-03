@@ -132,7 +132,14 @@ pub fn run() {
     // F8 on its own shows and hides the window from anywhere.
     let hotkey = Shortcut::new(None, Code::F8);
 
-    tauri::Builder::default()
+    // Starting the app a second time just brings the running one forward. A test
+    // run, pointed at its own data folder, is allowed to run beside the real app.
+    let mut builder = tauri::Builder::default();
+    if !storage::is_test_run() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)));
+    }
+
+    builder
         .manage(AutoHidden(Mutex::new(None)))
         .manage(FocusedSince(Mutex::new(None)))
         .manage(SmartHide(AtomicBool::new(true)))
@@ -142,8 +149,6 @@ pub fn run() {
             storage::load_state,
             storage::save_state
         ])
-        // Starting the app a second time just brings the running one forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec![HIDDEN_FLAG]),
