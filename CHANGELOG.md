@@ -1,13 +1,15 @@
 # Changelog
 
-## 1.1.0
+## 1.1.1
 
 - **Your lists are kept in a file of their own.** Until now everything lived in the browser engine's storage, which the engine can reset and which cannot be read by hand. Vertex now writes one plain file, swapped in whole so it is never half-written, and reads it back on start. Lists from an earlier version are picked up the first time this one runs.
 - **Backups.** Beside the file, Vertex keeps one backup per day for two weeks, brought up to date every couple of minutes while you work. A save that would throw most of your data away keeps the old state first, and a damaged file falls back to the newest backup instead of opening empty.
 - **Starts with Windows.** The first time it runs, Vertex sets itself to start when you log in, hidden in the tray. The tray's tick box turns it off, and that choice is remembered.
-- **Ideas: an action bar.** Everything you can do to the selected feature is now a labelled button with its key on it: Add below, Branch, Mark built and Delete. With nothing selected the bar adds a feature to the idea.
-- **Ideas: an Add a feature slot.** A dashed slot at the end of the idea's features is always there to click, so adding no longer depends on hovering a node.
+- **Ideas: pull a wire to add a feature.** Every node has a socket on its right edge. Drag a wire out of it and let go: a new feature grows there, ready to type. Where you drop it decides its place among the others, and a marker shows where it will land while you drag. A plain click on the socket adds one too. This replaces the **+** that only appeared on hover.
+- **Ideas: a radial menu.** Right-click a feature and four choices open around the pointer, one in each direction: Built above, Branch to the right, Add below underneath, Delete to the left. Lean towards one and click, or press its arrow key. The idea has its own: Rename, Add feature, Delete idea.
+- **Ideas: the flow runs the whole way.** Marking a feature built now lights every wire between the idea and that feature, so the pulse travels from the idea out to what is done, through whatever it branches from.
 - **Ideas: keys that work without typing.** With a feature selected: `Enter` types in it, `Shift` + `Enter` adds one below, `Tab` branches off, `Space` marks it built, `Del` deletes it, and the arrow keys move between features. `Shift` + `Enter` in the idea's name adds a feature too. After you finish typing a feature it stays selected, so the next key carries on from it.
+- **The version, in the corner.** Bottom right, the version is written as the coordinates of a vertex: x, y and z in the axis colours. It brightens as the pointer comes near, rolls over to its name when you reach it, and says so for a few seconds after an update.
 - **The installer closes a running Vertex.** Updating or uninstalling while Vertex sat in the tray left the old copy running. The installer now closes it first.
 
 ## 1.0.0
