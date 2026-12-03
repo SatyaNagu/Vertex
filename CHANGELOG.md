@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- **Your lists are kept in a file of their own.** Until now everything lived in the browser engine's storage, which the engine can reset and which cannot be read by hand. Vertex now writes one plain file, swapped in whole so it is never half-written, and reads it back on start. Lists from an earlier version are picked up the first time this one runs.
+- **Backups.** Beside the file, Vertex keeps one backup per day for two weeks, brought up to date every couple of minutes while you work. A save that would throw most of your data away keeps the old state first, and a damaged file falls back to the newest backup instead of opening empty.
+- **Starts with Windows.** The first time it runs, Vertex sets itself to start when you log in, hidden in the tray. The tray's tick box turns it off, and that choice is remembered.
+- **Ideas: an action bar.** Everything you can do to the selected feature is now a labelled button with its key on it: Add below, Branch, Mark built and Delete. With nothing selected the bar adds a feature to the idea.
+- **Ideas: an Add a feature slot.** A dashed slot at the end of the idea's features is always there to click, so adding no longer depends on hovering a node.
+- **Ideas: keys that work without typing.** With a feature selected: `Enter` types in it, `Shift` + `Enter` adds one below, `Tab` branches off, `Space` marks it built, `Del` deletes it, and the arrow keys move between features. `Shift` + `Enter` in the idea's name adds a feature too. After you finish typing a feature it stays selected, so the next key carries on from it.
+- **The installer closes a running Vertex.** Updating or uninstalling while Vertex sat in the tray left the old copy running. The installer now closes it first.
+
 ## 1.0.0
 
 - **A new Windows installer.** The Windows download is now an `.msi`. The earlier `.exe` installer carried a helper file from the build tool that several antivirus programs had started to flag. The file was never part of Vertex's own code, and the `.msi` does not contain it.

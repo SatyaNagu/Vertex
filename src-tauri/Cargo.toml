@@ -1,6 +1,6 @@
 [package]
 name = "vertex"
-version = "1.0.1"
+version = "1.1.0"
 description = "A to-do list that fills a 3D object as you finish tasks"
 authors = ["SatyaNagu"]
 license = "MIT"
