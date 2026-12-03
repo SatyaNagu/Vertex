@@ -1,3 +1,5 @@
+mod storage;
+
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -134,7 +136,12 @@ pub fn run() {
         .manage(AutoHidden(Mutex::new(None)))
         .manage(FocusedSince(Mutex::new(None)))
         .manage(SmartHide(AtomicBool::new(true)))
-        .invoke_handler(tauri::generate_handler![set_smart_hide])
+        .manage(storage::SaveLock::default())
+        .invoke_handler(tauri::generate_handler![
+            set_smart_hide,
+            storage::load_state,
+            storage::save_state
+        ])
         // Starting the app a second time just brings the running one forward.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
         .plugin(tauri_plugin_autostart::init(
@@ -154,6 +161,21 @@ pub fn run() {
             // If another program already owns the hotkey, keep running without it.
             if let Err(error) = app.global_shortcut().register(hotkey) {
                 eprintln!("could not register the show/hide hotkey: {error}");
+            }
+
+            // Vertex is a tray app: one that is not running is one that gets
+            // forgotten. So the first time it runs on a computer it sets itself to
+            // start at login. After that, only the tray's tick box changes it, and a
+            // "no" is remembered.
+            #[cfg(not(debug_assertions))]
+            if !storage::is_test_run() {
+                if let Ok(dir) = storage::data_dir(app.handle()) {
+                    let asked = dir.join("start-at-login-set");
+                    if !asked.exists() {
+                        let _ = app.autolaunch().enable();
+                        let _ = std::fs::write(&asked, "");
+                    }
+                }
             }
 
             let open = MenuItem::with_id(app, "open", "Show Vertex", true, None::<&str>)?;

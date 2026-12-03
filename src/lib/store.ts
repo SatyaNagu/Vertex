@@ -1,5 +1,7 @@
 import { useEffect, useReducer, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { OBJECTS } from "../three/objects";
+import { IN_DESKTOP_APP } from "./env";
 
 export interface Task {
   id: string;
@@ -287,10 +289,59 @@ const KEY = "vertex:v1";
 /** Where the data lived under the app's first name. Read once, then moved. */
 const OLD_KEY = "fullheart:v2";
 
+/*
+ * Where the state is kept. In the desktop app it is a file of its own, written
+ * by the app with backups beside it. The browser's storage holds a second copy:
+ * it is all there is when the page runs in a browser, and it is where versions
+ * before 1.1 kept everything, so it is what a first run of this one reads.
+ */
+let fromFile: string | null = null;
+
+/** Read the saved file. Call once, before the first render. */
+export async function prepareStore(): Promise<void> {
+  if (!IN_DESKTOP_APP) return;
+  try {
+    fromFile = await invoke<string | null>("load_state");
+  } catch {
+    /* no file yet, or it could not be read: the browser's copy is used */
+  }
+}
+
+let waiting: string | null = null;
+let timer = 0;
+
+/** Write to the file now, if anything is waiting to be written. */
+function writeFile() {
+  window.clearTimeout(timer);
+  timer = 0;
+  if (waiting === null) return;
+  const json = waiting;
+  waiting = null;
+  void invoke("save_state", { json }).catch(() => {});
+}
+
+/** Keep both copies up to date. The file is written a moment later, so a burst of typing is one write. */
+function persist(json: string) {
+  try {
+    localStorage.setItem(KEY, json);
+  } catch {
+    /* storage full or blocked: keep working in memory */
+  }
+  if (!IN_DESKTOP_APP) return;
+  waiting = json;
+  if (!timer) timer = window.setTimeout(writeFile, 400);
+}
+
+if (IN_DESKTOP_APP) {
+  // Hiding the window is the moment before most of the ways the app can end.
+  document.addEventListener("visibilitychange", () => document.hidden && writeFile());
+  window.addEventListener("pagehide", writeFile);
+}
+
 function load(): State {
   let state: State | null = null;
   try {
-    let raw = localStorage.getItem(KEY);
+    let raw = fromFile ?? localStorage.getItem(KEY);
     if (!raw) {
       raw = localStorage.getItem(OLD_KEY);
       if (raw) localStorage.setItem(KEY, raw);
@@ -339,13 +390,7 @@ function load(): State {
 
 export function useStore() {
   const [state, dispatch] = useReducer(reducer, undefined, load);
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state));
-    } catch {
-      /* storage full or blocked: keep working in memory */
-    }
-  }, [state]);
+  useEffect(() => persist(JSON.stringify(state)), [state]);
   return [state, dispatch] as const;
 }
 
