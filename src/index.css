@@ -486,6 +486,139 @@
   }
 }
 
+/* The add slot: a dashed, empty place at the end of the idea's features. It is
+   always there, so adding a feature never depends on finding a hover target. */
+.gadd {
+  --c: var(--lilac);
+  display: flex;
+  height: 44px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 16px;
+  border: 1.5px dashed color-mix(in srgb, var(--lilac) 38%, var(--line));
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    translate 240ms var(--ease-out-strong),
+    border-color 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease,
+    opacity 220ms ease,
+    scale 260ms var(--ease-out-strong);
+}
+.gadd:focus-visible {
+  border-style: solid;
+  border-color: var(--lilac);
+  color: var(--text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .gadd:hover {
+    border-color: var(--lilac);
+    background: color-mix(in srgb, var(--lilac) 9%, transparent);
+    color: var(--text);
+  }
+}
+.wire-add {
+  fill: none;
+  stroke: color-mix(in srgb, var(--lilac) 45%, var(--line));
+  stroke-width: 1.5;
+  stroke-dasharray: 4 6;
+  stroke-linecap: round;
+  transition: d 240ms var(--ease-out-strong);
+}
+
+/* The action bar: every action for what is selected, as a labelled button with
+   its key on it. One fixed place, clear of the graph. */
+.dock {
+  position: absolute;
+  z-index: 20;
+  left: 50%;
+  bottom: 54px;
+  translate: -50% 0;
+  display: flex;
+  max-width: calc(100% - 32px);
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgb(21 18 28 / 0.82);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 18px 44px -22px rgb(0 0 0 / 0.95);
+}
+.dock-target {
+  display: flex;
+  min-width: 0;
+  max-width: 230px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px 0 12px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.dock-kind {
+  flex: none;
+  color: var(--muted);
+  font-weight: 400;
+}
+.dock-btn {
+  display: flex;
+  height: 38px;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--plum-2);
+  color: var(--text);
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease,
+    transform 140ms var(--ease-out-strong);
+}
+.dock-btn kbd {
+  border-color: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.dock-btn:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.dock-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 26%, var(--plum-2));
+}
+@media (hover: hover) and (pointer: fine) {
+  .dock-btn:not(:disabled):hover {
+    background: color-mix(in srgb, var(--text) 13%, var(--plum-2));
+  }
+  .dock-danger:not(:disabled):hover {
+    background: color-mix(in srgb, var(--rose) 80%, var(--night));
+    color: var(--night);
+  }
+  .dock-danger:not(:disabled):hover kbd {
+    color: var(--night);
+    border-color: color-mix(in srgb, var(--night) 40%, transparent);
+  }
+}
+/* On a narrow window the keys go first, then the words. */
+@media (max-width: 1100px) {
+  .dock-btn kbd {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  .dock-target {
+    display: none;
+  }
+}
+
 /* Cutting a wire deletes the feature at the end of it. The wire has a wide
    invisible hit area; hovering it turns it red and shows scissors at its middle. */
 .wire-hit {

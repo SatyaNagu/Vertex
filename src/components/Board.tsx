@@ -1,10 +1,22 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, LocateFixed, Plus, Scissors, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CornerDownRight,
+  LocateFixed,
+  Plus,
+  Scissors,
+  Trash2,
+} from "lucide-react";
 import { IDEA_COLORS, uid, type Action, type Feature, type Idea } from "../lib/store";
 import { playAdd, playLand } from "../lib/sound";
 import type { ToastData } from "./Toast";
 
 const ROOT = "root";
+/** The slot at the end of the idea's features that adds a new one. It is laid out like a feature, but it is not one. */
+const ADD = "add-slot";
 const ROOT_W = 292;
 const NODE_W = 252;
 /** Room between a node and what branches from it: the wires need space to curve. */
@@ -145,7 +157,14 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     return () => window.clearTimeout(id);
   }, [ready, currentId]);
 
-  const tree = useMemo(() => (idea ? layout(idea.features, heights) : null), [idea, heights]);
+  // The add slot is laid out as the last of the idea's own features.
+  const tree = useMemo(
+    () =>
+      idea
+        ? layout(controls ? [...idea.features, { id: ADD, text: "", done: false, parent: null }] : idea.features, heights)
+        : null,
+    [idea, heights, controls],
+  );
 
   /** Create an idea from a name. Its first feature is added when you ask for one. */
   const createIdea = (title: string) => {
@@ -163,28 +182,6 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     dispatch({ type: "selectIdea", id: ideas[(at + by + ideas.length) % ideas.length].id });
   };
 
-  // N names a new idea; [ and ] step through the others.
-  const keys = useRef({ step });
-  keys.current = { step };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const el = e.target as HTMLElement | null;
-      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-      // Each of these is swallowed here, so the key can never land in a text
-      // box that takes the focus a moment later.
-      if (e.key === "n" || e.key === "N") {
-        e.preventDefault();
-        setPickerOpen(true);
-      } else if (e.key === "[" || e.key === "]") {
-        e.preventDefault();
-        keys.current.step(e.key === "[" ? -1 : 1);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   const addNode = (parent: string | null, after?: string | null) => {
     if (!idea) return;
     const id = uid();
@@ -193,18 +190,111 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     playAdd();
   };
 
+  /*
+   * What the action bar and the keys act on: the selected feature, or the idea
+   * itself when nothing else is selected. Every action exists three ways: a
+   * button in the bar, a key, and (for adding and ticking) a control on the node.
+   */
+  const current = (selected && idea?.features.find((f) => f.id === selected)) || null;
+  const usable = current !== null && current.text.trim() !== "";
+  const act = {
+    /** A new feature: after the selected one, or at the end of the idea's own. */
+    add: () => (current ? usable && addNode(current.parent, current.id) : addNode(null)),
+    /** A new feature branching off the selected one. */
+    branch: () => usable && current && addNode(current.id),
+    built: () => {
+      if (!idea || !usable || !current) return;
+      dispatch({ type: "updateFeature", ideaId: idea.id, featureId: current.id, patch: { done: !current.done } });
+      if (!current.done) playLand(4);
+    },
+    remove: () => current && removeNode(current, false, false),
+    /** Start typing in whatever is selected. */
+    edit: () => setFocusId(current ? current.id : ROOT),
+    /** Arrow keys walk the graph: up and down through siblings, left to the parent, right into the branch. */
+    move: (key: string) => {
+      if (!idea) return;
+      const features = idea.features;
+      if (!current) {
+        const first = features.find((f) => f.parent === null);
+        if (key === "ArrowRight" && first) setSelected(first.id);
+        else setSelected(ROOT);
+        return;
+      }
+      const siblings = features.filter((f) => f.parent === current.parent);
+      const at = siblings.findIndex((f) => f.id === current.id);
+      if (key === "ArrowUp" && siblings[at - 1]) setSelected(siblings[at - 1].id);
+      else if (key === "ArrowDown" && siblings[at + 1]) setSelected(siblings[at + 1].id);
+      else if (key === "ArrowLeft") setSelected(current.parent ?? ROOT);
+      else if (key === "ArrowRight") {
+        const child = features.find((f) => f.parent === current.id);
+        if (child) setSelected(child.id);
+      }
+    },
+  };
+
+  // Keys that work when nothing is being typed. N names a new idea; [ and ] step
+  // through the others; the rest act on what is selected.
+  const keys = useRef({ step, act, hasIdea: idea !== null, onFeature: current !== null });
+  keys.current = { step, act, hasIdea: idea !== null, onFeature: current !== null };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      // Inside a menu or a dialog, keys belong to it.
+      if (el?.closest('[role="dialog"], [role="menu"]')) return;
+      const { step, act, hasIdea, onFeature } = keys.current;
+      // Each of these is swallowed here, so the key can never land in a text
+      // box that takes the focus a moment later.
+      if (e.key === "n" || e.key === "N") {
+        e.preventDefault();
+        setPickerOpen(true);
+      } else if (e.key === "[" || e.key === "]") {
+        e.preventDefault();
+        step(e.key === "[" ? -1 : 1);
+      } else if (!hasIdea) {
+        return;
+      } else if (e.key === "Enter") {
+        // On a button, Enter presses that button.
+        if (el?.tagName === "BUTTON") return;
+        e.preventDefault();
+        if (e.shiftKey) act.add();
+        else act.edit();
+      } else if (e.key === "Tab" && !e.shiftKey) {
+        e.preventDefault();
+        // From a feature, Tab branches off it. From the idea, it adds a feature.
+        if (onFeature) act.branch();
+        else act.add();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        e.preventDefault();
+        act.remove();
+      } else if (e.key === " ") {
+        if (el?.tagName === "BUTTON") return;
+        e.preventDefault();
+        act.built();
+      } else if (e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        act.move(e.key);
+      } else if (e.key === "Escape") {
+        setSelected(null);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   /** Remove a node and what branches from it. `quiet` is for empty nodes: nothing to undo. */
   const removeNode = (feature: Feature, quiet: boolean, refocus: boolean) => {
     if (!idea) return;
     const before = idea.features;
     if (!before.some((f) => f.id === feature.id)) return;
     dispatch({ type: "removeFeature", ideaId: idea.id, featureId: feature.id });
-    if (selected === feature.id) setSelected(null);
-    if (refocus) {
-      const siblings = before.filter((f) => f.parent === feature.parent);
-      const at = siblings.findIndex((f) => f.id === feature.id);
-      setFocusId((siblings[at - 1] ?? siblings[at + 1])?.id ?? feature.parent ?? ROOT);
-    }
+    const siblings = before.filter((f) => f.parent === feature.parent);
+    const at = siblings.findIndex((f) => f.id === feature.id);
+    const neighbour = (siblings[at - 1] ?? siblings[at + 1])?.id ?? feature.parent ?? ROOT;
+    // Whatever was selected inside what just went is gone too: move to its neighbour.
+    if (selected === feature.id || !quiet) setSelected(neighbour);
+    if (refocus) setFocusId(neighbour);
     if (!quiet) {
       const ideaKey = idea.id;
       onToast({
@@ -299,6 +389,18 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
 
           {/* Wires first, so nodes sit on top of them */}
           <svg aria-hidden className="pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1">
+            {(() => {
+              // A faint dashed wire to the add slot.
+              const from = tree.placed.get(ROOT);
+              const to = tree.placed.get(ADD);
+              if (!controls || !from || !to) return null;
+              const x1 = from.x + from.w;
+              const y1 = from.y + from.h / 2;
+              const x2 = to.x;
+              const y2 = to.y + to.h / 2;
+              const bend = (x2 - x1) * 0.55;
+              return <path className="wire-add" d={`M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`} />;
+            })()}
             {idea.features.map((f) => {
               const from = tree.placed.get(tree.parent.get(f.id) ?? ROOT);
               const to = tree.placed.get(f.id);
@@ -355,6 +457,20 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
             onTitle={(title) => dispatch({ type: "updateIdea", id: idea.id, patch: { title } })}
             onAdd={() => addNode(null)}
           />
+
+          {/* Always there, at the end of the idea's features: the obvious place to add one */}
+          {controls && tree.placed.get(ADD) && (
+            <button
+              type="button"
+              ref={register(ADD)}
+              className="gnode gadd press"
+              onClick={() => addNode(null)}
+              style={{ width: NODE_W, translate: `${tree.placed.get(ADD)!.x}px ${tree.placed.get(ADD)!.y}px` }}
+            >
+              <Plus aria-hidden className="size-4 flex-none" strokeWidth={2.4} />
+              {idea.features.length === 0 ? "Add the first feature" : "Add a feature"}
+            </button>
+          )}
 
           {idea.features.map((f) => (
             <FeatureNode
@@ -438,12 +554,23 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
             />
           </div>
 
-          <footer className="pointer-events-none absolute bottom-6 left-5 right-5 hidden flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-muted md:left-14 md:flex">
+          <ActionDock
+            name={current ? current.text : idea.title}
+            kind={current ? "Feature" : "Idea"}
+            color={current ? hueOf(current.id) : idea.color}
+            onFeature={current !== null}
+            usable={current === null || usable}
+            built={current?.done ?? false}
+            onAdd={act.add}
+            onBranch={act.branch}
+            onBuilt={act.built}
+            onRemove={act.remove}
+          />
+
+          <footer className="pointer-events-none absolute inset-x-5 bottom-5 hidden flex-wrap justify-center gap-x-5 gap-y-2 text-[12.5px] text-muted md:flex">
             {[
-              ["Enter", "done"],
-              ["Shift Enter", "next feature"],
-              ["Tab", "branch off"],
-              ["Click a wire", "cut that feature off"],
+              ["Enter", "type"],
+              ["↑ ↓ ← →", "move"],
               ["N", "new idea"],
               ["[  ]", "other ideas"],
               ["Alt 1", "tasks"],
@@ -559,8 +686,8 @@ function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, on
             onChange={onTitle}
             onFocus={onSelect}
             onKeyDown={(e) => {
-              if (e.key === "Tab" && !e.shiftKey) {
-                // Tab branches off, here as everywhere: a new feature for the idea.
+              if ((e.key === "Tab" && !e.shiftKey) || (e.key === "Enter" && e.shiftKey)) {
+                // From the idea's name, both keys that add something add a feature.
                 e.preventDefault();
                 onAdd();
               } else if (e.key === "Enter" || e.key === "Escape") {
@@ -572,17 +699,91 @@ function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, on
           />
           <p className="mt-1 text-[12.5px] text-muted">
             {count === 0
-              ? "Use + to add its first feature"
+              ? "No features yet"
               : built === 0
                 ? `${count} ${count === 1 ? "feature" : "features"}`
                 : `${built} of ${count} built`}
           </p>
         </div>
       </div>
-      <button type="button" aria-label="Add a feature" title="Add a feature" onClick={onAdd} className="branch-add press">
-        <span>
-          <Plus aria-hidden className="size-4" strokeWidth={2.6} />
-        </span>
+    </div>
+  );
+}
+
+/* ---------- the action bar ---------- */
+
+interface DockProps {
+  /** What the buttons act on, in words. */
+  name: string;
+  kind: "Idea" | "Feature";
+  color: string;
+  /** A feature is selected, as opposed to the idea itself. */
+  onFeature: boolean;
+  /** The selected feature has text, so it can be branched from, ticked and added after. */
+  usable: boolean;
+  built: boolean;
+  onAdd: () => void;
+  onBranch: () => void;
+  onBuilt: () => void;
+  onRemove: () => void;
+}
+
+/**
+ * One labelled button for everything you can do to what is selected, each with
+ * its key printed on it. It sits in one place, clear of the graph, so nothing
+ * is hidden behind a hover and no two buttons crowd each other.
+ */
+function ActionDock({ name, kind, color, onFeature, usable, built, onAdd, onBranch, onBuilt, onRemove }: DockProps) {
+  // Pressing a button must not take the cursor out of the box being typed in.
+  const keepFocus = (e: React.MouseEvent) => e.preventDefault();
+  return (
+    <div role="toolbar" aria-label={`Actions for ${kind === "Idea" ? "the idea" : "the selected feature"}`} className="dock">
+      <span className="dock-target" title={name}>
+        <span className="dot" style={{ background: color }} />
+        <span className="dock-kind">{kind}</span>
+        <span className="truncate">{name.trim() || (kind === "Idea" ? "Untitled idea" : "New feature")}</span>
+      </span>
+      <button type="button" className="dock-btn press" onMouseDown={keepFocus} onClick={onAdd} disabled={!usable}>
+        <Plus aria-hidden className="size-4" strokeWidth={2.4} />
+        {onFeature ? "Add below" : "Add feature"}
+        <kbd>Shift Enter</kbd>
+      </button>
+      <button
+        type="button"
+        className="dock-btn press"
+        onMouseDown={keepFocus}
+        onClick={onBranch}
+        disabled={!onFeature || !usable}
+        title={onFeature ? undefined : "Select a feature first"}
+      >
+        <CornerDownRight aria-hidden className="size-4" strokeWidth={2.4} />
+        Branch
+        <kbd>Tab</kbd>
+      </button>
+      <button
+        type="button"
+        className="dock-btn press"
+        aria-pressed={built}
+        onMouseDown={keepFocus}
+        onClick={onBuilt}
+        disabled={!onFeature || !usable}
+        title={onFeature ? undefined : "Select a feature first"}
+      >
+        <Check aria-hidden className="size-4" strokeWidth={2.8} />
+        {built ? "Built" : "Mark built"}
+        <kbd>Space</kbd>
+      </button>
+      <button
+        type="button"
+        className="dock-btn dock-danger press"
+        onMouseDown={keepFocus}
+        onClick={onRemove}
+        disabled={!onFeature}
+        title={onFeature ? undefined : "Select a feature first"}
+      >
+        <Trash2 aria-hidden className="size-4" strokeWidth={2.2} />
+        Delete
+        <kbd>Del</kbd>
       </button>
     </div>
   );
