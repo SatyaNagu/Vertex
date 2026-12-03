@@ -22,6 +22,7 @@ import { HistoryPanel } from "./components/HistoryPanel";
 import { ObjectMenu } from "./components/ObjectMenu";
 import { TaskRow } from "./components/TaskRow";
 import { Toast, type ToastData } from "./components/Toast";
+import { VersionMark } from "./components/VersionMark";
 import { Viewport, type ViewportHandle } from "./components/Viewport";
 
 /** How long a finished list stays on screen, with the object doing its thing, before it clears. */
@@ -456,6 +457,8 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {controls && <VersionMark />}
 
       <HistoryPanel
         open={historyOpen}
