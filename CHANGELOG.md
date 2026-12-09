@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0
+
+- **How much a task matters.** Every task carries three small bars. Click the first, second or third for Important, Urgent or Critical; click the lit one to go back to normal. The same bars sit beside the box for a new task. Heavier tasks rise to the top of the list, show their charge around the ring, and fill more of the object when finished. Typing `!`, `!!` or `!!!` at the start or end of a task sets it too.
+- **Ideas: each idea has its own task list.** A switch at the top of Ideas goes between the **Map** and **Idea tasks** (`T`). The tasks page is one list for the idea: add at the top, what is left to do under it, what is done below, and a ring that counts them. The main Tasks screen stays your general list.
+- **Ideas: a final feature.** A point to the right of the map marks where every branch can meet. Click it and the final feature appears there, wired to the end of every branch. A branch that ends early runs along its own row and turns in at the end, so no wire passes behind a feature.
+- **Ideas: finishing an idea.** When every feature is built and every task on the idea's list is done, the final feature lights up and offers **Finish the idea**. While tasks are still open it says how many are left and takes you to them. A finished idea moves to **Finished ideas** (the clock button), where it can be reopened.
+- **Ideas: add in between, and cut.** Point at a wire and it shows a plus and a pair of scissors. The plus puts a new feature in between without removing anything; the scissors cut the feature at its end off. The wires into the final feature take a new feature too.
+- **Ideas: delete on the feature.** Point at a feature, or pick it, and a bin appears on its top edge. `Del` still works, and everything can be undone.
+- **Ideas: built follows the wires.** Marking a feature built also marks the features on the way to it, so what is ticked always matches where the flow runs. Un-marking one un-marks what branches from it.
+- **Ideas: the map fits the window.** A wide idea is drawn smaller so it stays in view, and the map moves by itself to keep the feature you are working on visible.
+- **With the controls hidden, two things stay.** `Ctrl` + `Shift` + `Space` still clears the screen, but the version stays in its corner, and in Ideas one round button stays in the top-right corner to go between the map and the idea's tasks. The ring around it shows how far along the tasks are, and it carries the number still to do.
+- **Sound.** Ideas has its own set of sounds. The delay before the sound of adding a task is gone: the audio is kept ready instead of being woken for each sound.
+
 ## 1.1.1
 
 - **Your lists are kept in a file of their own.** Until now everything lived in the browser engine's storage, which the engine can reset and which cannot be read by hand. Vertex now writes one plain file, swapped in whole so it is never half-written, and reads it back on start. Lists from an earlier version are picked up the first time this one runs.
