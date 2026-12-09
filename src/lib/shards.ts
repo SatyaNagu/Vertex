@@ -9,10 +9,12 @@ export function flyShards(
   checkbox: HTMLElement,
   target: { x: number; y: number },
   onLand: () => void,
+  /** How many shards: a heavier task breaks into more. */
+  count = 9,
 ) {
   const box = checkbox.getBoundingClientRect();
   const span = Math.min(row.getBoundingClientRect().width - 70, 230);
-  const COUNT = 9;
+  const COUNT = count;
   let landed = false;
 
   for (let i = 0; i < COUNT; i++) {

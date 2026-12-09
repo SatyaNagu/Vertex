@@ -1,23 +1,34 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import {
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CornerDownRight,
+  Flag,
+  History,
+  ListChecks,
   LocateFixed,
   PenLine,
   Plus,
   Scissors,
   Trash2,
+  Workflow,
 } from "lucide-react";
-import { IDEA_COLORS, uid, type Action, type Feature, type Idea } from "../lib/store";
-import { playAdd, playLand } from "../lib/sound";
+import { IDEA_COLORS, uid, type Action, type DoneIdea, type Feature, type Idea, type Step } from "../lib/store";
+import { playIdea } from "../lib/sound";
+import { IdeaHistory } from "./IdeaHistory";
+import { IdeaTasks } from "./IdeaTasks";
+import { RadialMenu, type Slice } from "./RadialMenu";
 import type { ToastData } from "./Toast";
 
 const ROOT = "root";
 /** While a wire is being pulled, the place the new feature will land. It is laid out like a feature, but it is not one. */
 const SEED = "seed";
+/** The final feature: the node every branch is wired into. */
+const GOAL = "goal";
+const GOAL_W = 246;
 /** How far the pointer has to travel before a press on a socket counts as pulling a wire. */
 const PULL_SLOP = 6;
 
@@ -32,17 +43,6 @@ interface Pull {
   moved: boolean;
 }
 
-type Way = "up" | "right" | "down" | "left";
-
-/** One choice in the radial menu. */
-interface Slice {
-  way: Way;
-  label: string;
-  icon: React.ReactNode;
-  danger?: boolean;
-  off?: boolean;
-  run: () => void;
-}
 const ROOT_W = 292;
 const NODE_W = 252;
 /** Room between a node and what branches from it: the wires need space to curve. */
@@ -121,10 +121,21 @@ function layout(features: Feature[], heights: Record<string, number>): Tree {
   return { placed, depth, branch, parent };
 }
 
+/** The point a share `t` of the way along a wire drawn from (x1, y1) to (x2, y2). */
+function along(x1: number, y1: number, x2: number, y2: number, bend: number, t: number) {
+  const u = 1 - t;
+  return {
+    x: u * u * u * x1 + 3 * u * u * t * (x1 + bend) + 3 * u * t * t * (x2 - bend) + t * t * t * x2,
+    y: u * u * u * y1 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y2,
+  };
+}
+
 interface Props {
   ideas: Idea[];
   ideaId: string | null;
   controls: boolean;
+  /** Finished ideas, newest first. */
+  ideaHistory: DoneIdea[];
   dispatch: Dispatch<Action>;
   onToast: (toast: ToastData) => void;
 }
@@ -133,7 +144,7 @@ interface Props {
  * The Ideas workspace: one idea at a time, drawn as a node graph. The idea is
  * the node on the left; each feature is wired out of it, and features can branch.
  */
-export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
+export function Board({ ideas, ideaId, controls, ideaHistory, dispatch, onToast }: Props) {
   const idea = ideas.find((i) => i.id === ideaId) ?? ideas[0] ?? null;
   const boardRef = useRef<HTMLDivElement>(null);
   const els = useRef(new Map<string, HTMLElement>());
@@ -147,6 +158,13 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pull, setPull] = useState<Pull | null>(null);
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
+  /** The idea as a map of features, or as its own page of tasks. */
+  const [view, setView] = useState<"map" | "tasks">("map");
+  /** The pointer is on the place where a final feature would go. */
+  const [knotHot, setKnotHot] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  /** The idea is having its moment before it goes into history. */
+  const [finishing, setFinishing] = useState(false);
   const grab = useRef<{ x: number; y: number } | null>(null);
 
   // A different idea starts centred, with nothing selected, and draws itself in.
@@ -157,6 +175,7 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     setSelected(null);
     setPull(null);
     setMenu(null);
+    setFinishing(false);
   }, [currentId]);
 
   useEffect(() => {
@@ -215,13 +234,60 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     return layout(list, heights);
   }, [idea, heights, seeding, pullParent, seedBefore]);
 
+  // The final feature sits to the right of everything, level with the idea, and
+  // every feature with nothing branching from it is wired into it.
+  const goalAt = useMemo<Placed | null>(() => {
+    if (!idea || idea.goal === null || !tree) return null;
+    let right = 0;
+    for (const at of tree.placed.values()) right = Math.max(right, at.x + at.w);
+    const h = heights[GOAL] ?? 78;
+    return { x: right + H_GAP + 26, y: -h / 2, w: GOAL_W, h };
+  }, [idea, tree, heights]);
+  const leaves = idea ? idea.features.filter((f) => !idea.features.some((other) => other.parent === f.id)) : [];
+  // Until there is a final feature, the place it would go is marked: a point to
+  // the right of everything, with a thread running to it from every branch.
+  const knotAt = useMemo<Placed | null>(() => {
+    if (!idea || idea.goal !== null || !tree || !idea.features.some((f) => f.text.trim() !== "")) return null;
+    let right = 0;
+    for (const at of tree.placed.values()) right = Math.max(right, at.x + at.w);
+    return { x: right + 92, y: -24, w: 48, h: 48 };
+  }, [idea, tree]);
+
+  // The whole idea stays in view: when it grows wider or taller than the window,
+  // the graph is drawn smaller, down to a size that is still easy to read. Past
+  // that, it pans. The size holds still while a wire is being pulled.
+  const fit = useMemo(() => {
+    if (!tree) return 1;
+    let right = 0;
+    let top = 0;
+    let bottom = 0;
+    for (const at of [...tree.placed.values(), ...(goalAt ? [goalAt] : []), ...(knotAt ? [{ ...knotAt, w: 92 }] : [])]) {
+      right = Math.max(right, at.x + at.w);
+      top = Math.min(top, at.y);
+      bottom = Math.max(bottom, at.y + at.h);
+    }
+    const wide = boardSize.w - (boardSize.w >= 768 ? 56 : 20) - 44;
+    // The idea sits on the middle line, so the taller half decides.
+    const tall = boardSize.h / 2 - 96;
+    return Math.max(0.72, Math.min(1, wide / Math.max(1, right), tall / Math.max(1, -top, bottom)));
+  }, [tree, goalAt, knotAt, boardSize]);
+  const held = useRef(1);
+  if (!pull) held.current = fit;
+  const zoom = held.current;
+  /** Every feature on the map is built. */
+  const featuresDone = idea !== null && idea.features.length > 0 && idea.features.every((f) => f.done);
+  /** Tasks on the idea's own list that are still open. */
+  const tasksLeft = idea ? idea.steps.filter((s) => !s.done).length : 0;
+  /** The idea can be finished: everything is built, and nothing on its task list is left. */
+  const complete = featuresDone && tasksLeft === 0;
+
   /** Create an idea from a name. Its first feature is added when you ask for one. */
   const createIdea = (title: string) => {
     const id = uid();
     dispatch({ type: "addIdea", id, title });
     setFocusId(null);
     setPickerOpen(false);
-    playAdd();
+    playIdea("new");
   };
 
   const step = (by: number) => {
@@ -229,6 +295,7 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     const at = ideas.findIndex((i) => i.id === idea.id);
     setFocusId(null);
     dispatch({ type: "selectIdea", id: ideas[(at + by + ideas.length) % ideas.length].id });
+    playIdea("switch");
   };
 
   const addNode = (parent: string | null, after?: string | null, before?: string | null) => {
@@ -236,7 +303,100 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     const id = uid();
     dispatch({ type: "addFeature", ideaId: idea.id, id, parent, after, before });
     setFocusId(id);
-    playAdd();
+    playIdea(parent === null ? "plug" : "branch");
+  };
+
+  /** Put a new feature on a wire, between the two it joins. Nothing is removed. */
+  const splice = (before: Feature) => {
+    if (!idea) return;
+    const id = uid();
+    dispatch({ type: "spliceFeature", ideaId: idea.id, id, before: before.id });
+    setSelected(id);
+    setFocusId(id);
+    playIdea("splice");
+  };
+
+  const toggleBuilt = (feature: Feature) => {
+    if (!idea || feature.text.trim() === "") return;
+    // Built-ness follows the wires: the features on the way to this one are built with it.
+    dispatch({ type: "buildFeature", ideaId: idea.id, featureId: feature.id, done: !feature.done });
+    if (feature.done) playIdea("unbuilt");
+    // The note climbs as more of the idea is built.
+    else playIdea("built", Math.round((idea.features.filter((f) => f.done).length / Math.max(1, idea.features.length)) * 6));
+  };
+
+  /* The final feature: where the branches come together. */
+  const addGoal = () => {
+    if (!idea || idea.goal !== null) return;
+    dispatch({ type: "updateIdea", id: idea.id, patch: { goal: "" } });
+    setKnotHot(false);
+    setSelected(GOAL);
+    setFocusId(GOAL);
+    playIdea("goal");
+  };
+  const removeGoal = () => {
+    if (!idea || idea.goal === null) return;
+    const was = idea.goal;
+    const key = idea.id;
+    dispatch({ type: "updateIdea", id: key, patch: { goal: null } });
+    setSelected(ROOT);
+    playIdea("cut");
+    if (was.trim()) {
+      onToast({
+        id: Date.now(),
+        message: "Final feature removed",
+        actionLabel: "Undo",
+        onAction: () => dispatch({ type: "updateIdea", id: key, patch: { goal: was } }),
+      });
+    }
+  };
+
+  /** The idea is done: it has a moment, then goes into history. */
+  const finishIdea = () => {
+    if (!idea || finishing) return;
+    const before = { ideas, ideaId: idea.id, ideaHistory };
+    const gone = idea;
+    setFinishing(true);
+    setMenu(null);
+    playIdea("complete");
+    window.setTimeout(() => {
+      setView("map");
+      dispatch({ type: "finishIdea", id: gone.id });
+      onToast({
+        id: Date.now(),
+        message: `"${gone.title || "Untitled idea"}" finished and saved to History`,
+        actionLabel: "Undo",
+        onAction: () => dispatch({ type: "rewindIdeas", ...before }),
+      });
+    }, 1100);
+  };
+
+  /* The idea's own task list: one list, for the idea. */
+  const toggleStep = (step: Step) => {
+    if (!idea) return;
+    dispatch({ type: "toggleStep", ideaId: idea.id, stepId: step.id });
+    if (!step.done) playIdea("stepDone", idea.steps.filter((s) => s.done).length);
+  };
+  const removeStep = (step: Step) => {
+    if (!idea) return;
+    const before = idea.steps;
+    const key = idea.id;
+    dispatch({ type: "removeStep", ideaId: key, stepId: step.id });
+    onToast({
+      id: Date.now(),
+      message: "Task deleted",
+      actionLabel: "Undo",
+      onAction: () => dispatch({ type: "setSteps", ideaId: key, steps: before }),
+    });
+  };
+  /** Switch between the map and the idea's tasks. */
+  const show = (next: "map" | "tasks") => {
+    setView(next);
+    setHistoryOpen(false);
+    setMenu(null);
+    setPull(null);
+    setFocusId(null);
+    playIdea("sheet");
   };
 
   /*
@@ -252,13 +412,11 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     /** A new feature branching off the selected one. */
     branch: () => usable && current && addNode(current.id),
     built: () => {
-      if (!idea || !usable || !current) return;
-      dispatch({ type: "updateFeature", ideaId: idea.id, featureId: current.id, patch: { done: !current.done } });
-      if (!current.done) playLand(4);
+      if (current) toggleBuilt(current);
     },
-    remove: () => current && removeNode(current, false, false),
+    remove: () => (current ? removeNode(current, false, false) : selected === GOAL && removeGoal()),
     /** Start typing in whatever is selected. */
-    edit: () => setFocusId(current ? current.id : ROOT),
+    edit: () => setFocusId(current ? current.id : selected === GOAL ? GOAL : ROOT),
     /** Arrow keys walk the graph: up and down through siblings, left to the parent, right into the branch. */
     move: (key: string) => {
       if (!idea) return;
@@ -283,8 +441,8 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
 
   // Keys that work when nothing is being typed. N names a new idea; [ and ] step
   // through the others; the rest act on what is selected.
-  const keys = useRef({ step, act, hasIdea: idea !== null, onFeature: current !== null });
-  keys.current = { step, act, hasIdea: idea !== null, onFeature: current !== null };
+  const keys = useRef({ step, act, show, view, hasIdea: idea !== null, onFeature: current !== null });
+  keys.current = { step, act, show, view, hasIdea: idea !== null, onFeature: current !== null };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -292,7 +450,7 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
       // Inside a menu or a dialog, keys belong to it.
       if (el?.closest('[role="dialog"], [role="menu"]')) return;
-      const { step, act, hasIdea, onFeature } = keys.current;
+      const { step, act, show, view, hasIdea, onFeature } = keys.current;
       // Each of these is swallowed here, so the key can never land in a text
       // box that takes the focus a moment later.
       if (e.key === "n" || e.key === "N") {
@@ -302,6 +460,12 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
         e.preventDefault();
         step(e.key === "[" ? -1 : 1);
       } else if (!hasIdea) {
+        return;
+      } else if (e.key === "t" || e.key === "T") {
+        e.preventDefault();
+        show(view === "map" ? "tasks" : "map");
+      } else if (view === "tasks") {
+        // The rest of the keys belong to the map.
         return;
       } else if (e.key === "Enter") {
         // On a button, Enter presses that button.
@@ -347,6 +511,7 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     if (refocus) setFocusId(neighbour);
     if (!quiet) {
       const ideaKey = idea.id;
+      playIdea("cut");
       onToast({
         id: Date.now(),
         message: "Feature deleted",
@@ -361,6 +526,7 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     const index = ideas.findIndex((i) => i.id === idea.id);
     const gone = idea;
     setFocusId(null);
+    playIdea("cut");
     dispatch({ type: "removeIdea", id: gone.id });
     onToast({
       id: Date.now(),
@@ -393,6 +559,39 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
 
   const deleteTarget = `the idea "${idea?.title || "untitled"}"`;
 
+  // The moment the last feature is built, the final feature is where the eye should go:
+  // it is picked, which brings it into view with its offer to finish.
+  const wasComplete = useRef(false);
+  useEffect(() => {
+    if (featuresDone && !wasComplete.current && goalAt) setSelected(GOAL);
+    wasComplete.current = featuresDone;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [featuresDone, currentId]);
+
+  // Keep what you are working on in view. A node that is picked or being typed in
+  // while it sits off the edge (a new one far to the right, say) is brought back
+  // by panning the graph just far enough.
+  useEffect(() => {
+    const id = focusId ?? selected;
+    if (!id || !tree || pull || view !== "map") return;
+    const at = id === GOAL ? goalAt : tree.placed.get(id);
+    if (!at) return;
+    const left = originX + at.x * zoom;
+    const top = originY + at.y * zoom;
+    const w = at.w * zoom;
+    const h = at.h * zoom;
+    const room = { left: 24, top: 86, right: boardSize.w - 30, bottom: boardSize.h - 76 };
+    let dx = 0;
+    let dy = 0;
+    if (left + w > room.right) dx = room.right - (left + w);
+    if (left + dx < room.left) dx = room.left - left;
+    if (top + h > room.bottom) dy = room.bottom - (top + h);
+    if (top + dy < room.top) dy = room.top - top;
+    if (dx || dy) setPan((p) => ({ x: p.x + dx, y: p.y + dy }));
+    // Only when the choice changes, not on every re-layout: the graph should not chase you while you pan.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, selected, view, goalAt?.x]);
+
   // Every wire between the idea and a built feature carries the flow, so the
   // pulse runs the whole way from the idea out to what is built.
   const flowing = new Set<string>();
@@ -403,10 +602,53 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     }
   }
 
+  /*
+   * Once the whole map is built, the last thing in the way of finishing is the
+   * idea's task list. The gate says which it is: tasks still open (it shows them
+   * as pips, counts them, and one click goes to them), or nothing left (it
+   * becomes the button that finishes the idea). It sits on the final feature,
+   * or on the idea itself when there is no final feature.
+   */
+  let gate: React.ReactNode = null;
+  if (idea && featuresDone) {
+    if (complete) {
+      gate = (
+        <button type="button" className="goal-finish press" onPointerDown={(e) => e.stopPropagation()} onClick={finishIdea}>
+          <Check aria-hidden className="size-4" strokeWidth={3} />
+          Finish the idea
+        </button>
+      );
+    } else {
+      const total = idea.steps.length;
+      const pips = Math.min(total, 12);
+      // Never draw every pip full while something is still open.
+      const full = Math.min(pips - 1, Math.round(((total - tasksLeft) / total) * pips));
+      gate = (
+        <button
+          type="button"
+          className="goal-gate press"
+          title="The map is built, but this idea's tasks are not all done. Click to see them."
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => show("tasks")}
+        >
+          <span className="goal-pips" aria-hidden>
+            {Array.from({ length: pips }, (_, i) => (
+              <i key={i} data-done={i < full} />
+            ))}
+          </span>
+          <span className="goal-gate-text">
+            {tasksLeft} {tasksLeft === 1 ? "task" : "tasks"} left
+          </span>
+          <ArrowRight aria-hidden className="size-4 flex-none" strokeWidth={2.6} />
+        </button>
+      );
+    }
+  }
+
   /* Pulling a wire out of a node's socket grows a new feature from that node. */
   const toGraph = (clientX: number, clientY: number) => {
     const box = boardRef.current!.getBoundingClientRect();
-    return { x: clientX - box.left - originX, y: clientY - box.top - originY };
+    return { x: (clientX - box.left - originX) / zoom, y: (clientY - box.top - originY) / zoom };
   };
   const startPull = (from: string) => (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -417,6 +659,7 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     setSelected(from);
     setMenu(null);
     setPull({ from, ...toGraph(e.clientX, e.clientY), sx: e.clientX, sy: e.clientY, moved: false });
+    playIdea("pull");
   };
   const endPull = () => {
     if (!pull) return;
@@ -437,22 +680,26 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
     const clamp = (v: number, low: number, high: number) => Math.min(Math.max(v, low), Math.max(low, high));
     setSelected(id);
     setMenu({ id, x: clamp(e.clientX - box.left, 170, box.width - 170), y: clamp(e.clientY - box.top, 124, box.height - 124) });
+    playIdea("menu");
   };
   const menuOn = menu && idea ? (idea.features.find((f) => f.id === menu.id) ?? null) : null;
   const menuUsable = menuOn !== null && menuOn.text.trim() !== "";
   const slices: Slice[] = !menu || !idea
     ? []
-    : menuOn
+    : menu.id === GOAL
+      ? [
+          { way: "up", label: "Rename", icon: <PenLine aria-hidden className="size-4" strokeWidth={2.2} />, run: () => setFocusId(GOAL) },
+          { way: "right", label: "Finish idea", icon: <Flag aria-hidden className="size-4" strokeWidth={2.2} />, off: !complete, run: finishIdea },
+          { way: "left", label: "Remove", icon: <Trash2 aria-hidden className="size-4" strokeWidth={2.2} />, danger: true, run: removeGoal },
+        ]
+      : menuOn
       ? [
           {
             way: "up",
             label: menuOn.done ? "Not built" : "Built",
             icon: <Check aria-hidden className="size-4" strokeWidth={2.8} />,
             off: !menuUsable,
-            run: () => {
-              dispatch({ type: "updateFeature", ideaId: idea.id, featureId: menuOn.id, patch: { done: !menuOn.done } });
-              if (!menuOn.done) playLand(4);
-            },
+            run: () => toggleBuilt(menuOn),
           },
           {
             way: "right",
@@ -479,6 +726,12 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
       : [
           { way: "up", label: "Rename", icon: <PenLine aria-hidden className="size-4" strokeWidth={2.2} />, run: () => setFocusId(ROOT) },
           { way: "right", label: "Add feature", icon: <Plus aria-hidden className="size-4" strokeWidth={2.4} />, run: () => addNode(null) },
+          // Below: finish the idea once everything is built; before that, give it a final feature to aim at.
+          ...(complete
+            ? [{ way: "down" as const, label: "Finish idea", icon: <Flag aria-hidden className="size-4" strokeWidth={2.2} />, run: finishIdea }]
+            : idea.goal === null
+              ? [{ way: "down" as const, label: "Final feature", icon: <Flag aria-hidden className="size-4" strokeWidth={2.2} />, run: addGoal }]
+              : []),
           { way: "left", label: "Delete idea", icon: <Trash2 aria-hidden className="size-4" strokeWidth={2.2} />, danger: true, run: removeIdea },
         ];
 
@@ -488,9 +741,15 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
       data-backdrop
       className="board absolute inset-0 touch-none overflow-hidden"
       data-pulling={pull !== null || undefined}
+      data-dragging={panning || undefined}
       style={{ backgroundPosition: `${originX}px ${originY}px`, cursor: panning || pull ? "grabbing" : "default" }}
       // The engine's own right-click menu has Reload in it, which would be a surprise here.
       onContextMenu={(e) => e.preventDefault()}
+      // The board never scrolls: if the browser scrolls it to show something, put it straight back.
+      onScroll={(e) => {
+        e.currentTarget.scrollLeft = 0;
+        e.currentTarget.scrollTop = 0;
+      }}
       onPointerDown={(e) => {
         if (!onBackdrop(e.target) || e.button !== 0) return;
         (document.activeElement as HTMLElement | null)?.blur();
@@ -519,15 +778,16 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
         grab.current = null;
         setPanning(false);
       }}
-      onWheel={(e) => setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }))}
+      onWheel={(e) => view === "map" && setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }))}
     >
-      {idea && tree && (
+      {idea && tree && view === "map" && (
         <div
           key={idea.id}
           data-backdrop
           data-ready={ready}
+          data-finishing={finishing || undefined}
           className="graph absolute left-0 top-0 h-0 w-0"
-          style={{ transform: `translate(${originX}px, ${originY}px)`, "--idea": idea.color } as React.CSSProperties}
+          style={{ transform: `translate(${originX}px, ${originY}px) scale(${zoom})`, "--idea": idea.color } as React.CSSProperties}
           // A request to focus a node is spent once its text box has been left,
           // so a node that comes back later (Undo) does not open itself for typing.
           onBlur={(e) => {
@@ -550,20 +810,21 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
               const bend = (x2 - x1) * 0.55;
               const d = `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
               const delay = `${(tree.depth.get(f.id) ?? 1) * 70}ms`;
-              const midX = (x1 + x2) / 2;
-              const midY = (y1 + y2) / 2;
+              const add = along(x1, y1, x2, y2, bend, 0.3);
+              const cut = along(x1, y1, x2, y2, bend, 0.72);
               return (
-                // Cutting a wire removes the feature at the end of it. Hovering the wire
-                // shows the scissors in the middle of the gap, clear of every other control.
+                // A wire joins two nodes, and it carries two things you can do to it:
+                // a plus that puts a new feature in between (the one at the far end
+                // then branches from the new one, and nothing is removed), and
+                // scissors that cut the feature at its end off. Both show when the
+                // wire is pointed at; the scissors also show while that feature is picked.
                 <g
                   key={f.id}
                   className="wire-group"
+                  data-cut={selected === f.id || undefined}
                   style={{ "--hue": hueOf(f.id) } as React.CSSProperties}
-                  onClick={() => removeNode(f, false, false)}
+                  onClick={() => splice(f)}
                 >
-                  <title>
-                    {hasKids(f.id) ? "Cut this wire to delete the feature and its branches" : "Cut this wire to delete the feature"}
-                  </title>
                   <path
                     className="wire"
                     pathLength={1}
@@ -575,13 +836,82 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
                   {/* The pulse runs along every wire from the idea to a built feature */}
                   {flowing.has(f.id) && <path className="wire-flow" d={d} />}
                   <path className="wire-hit" d={d} />
-                  <g className="wire-cut">
-                    <circle cx={midX} cy={midY} r={14} />
-                    <Scissors x={midX - 8} y={midY - 8} width={16} height={16} strokeWidth={2.4} />
+                  <g className="wire-add">
+                    <title>Add a feature here, in between</title>
+                    <circle cx={add.x} cy={add.y} r={13} />
+                    <Plus x={add.x - 8} y={add.y - 8} width={16} height={16} strokeWidth={2.8} />
+                  </g>
+                  <g
+                    className="wire-cut"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      removeNode(f, false, false);
+                    }}
+                  >
+                    <title>{`Cut "${f.text || "this feature"}" off: deletes it${hasKids(f.id) ? " and what branches from it" : ""}`}</title>
+                    <circle cx={cut.x} cy={cut.y} r={13} />
+                    <Scissors x={cut.x - 7.5} y={cut.y - 7.5} width={15} height={15} strokeWidth={2.4} />
                   </g>
                 </g>
               );
             })}
+            {goalAt &&
+              (leaves.length > 0 ? leaves.map((f) => ({ id: f.id, done: f.done })) : [{ id: ROOT, done: false }]).map((leaf) => {
+                // Every branch ends in the final feature: its wires are what join them.
+                const from = tree.placed.get(leaf.id);
+                if (!from) return null;
+                const x1 = from.x + from.w;
+                const y1 = from.y + from.h / 2;
+                const x2 = goalAt.x;
+                const y2 = goalAt.y + goalAt.h / 2;
+                // A branch that ends early runs straight along its own row until it
+                // is past every feature, and only then turns in: a wire never
+                // passes behind a feature on its way.
+                const xs = Math.max(x1, goalAt.x - 96);
+                const bend = Math.max(40, (x2 - xs) * 0.5);
+                const d = `M ${x1} ${y1} L ${xs} ${y1} C ${xs + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`;
+                const add = xs - x1 > 120 ? { x: (x1 + xs) / 2, y: y1 } : along(xs, y1, x2, y2, bend, 0.5);
+                return (
+                  // These wires take a new feature too: it grows from the feature the
+                  // wire leaves, and becomes the one that runs into the final feature.
+                  <g
+                    key={`join-${leaf.id}`}
+                    className="wire-group"
+                    style={{ "--hue": leaf.id === ROOT ? idea.color : hueOf(leaf.id) } as React.CSSProperties}
+                    onClick={() => addNode(leaf.id === ROOT ? null : leaf.id)}
+                  >
+                    <path className="wire wire-join" pathLength={1} data-done={leaf.done} d={d} />
+                    {leaf.done && <path className="wire-flow" d={d} />}
+                    <path className="wire-hit" d={d} />
+                    <g className="wire-add">
+                      <title>Add a feature here, before the final feature</title>
+                      <circle cx={add.x} cy={add.y} r={13} />
+                      <Plus x={add.x - 8} y={add.y - 8} width={16} height={16} strokeWidth={2.8} />
+                    </g>
+                  </g>
+                );
+              })}
+            {knotAt &&
+              !seeding &&
+              leaves.map((leaf) => {
+                const from = tree.placed.get(leaf.id);
+                if (!from || leaf.text.trim() === "") return null;
+                const x1 = from.x + from.w;
+                const y1 = from.y + from.h / 2;
+                const x2 = knotAt.x;
+                // Straight along its own row until it is past every feature, then in.
+                const xs = Math.max(x1, x2 - 76);
+                const bend = Math.max(34, (x2 - xs) * 0.5);
+                return (
+                  <path
+                    key={`thread-${leaf.id}`}
+                    className="wire-thread"
+                    data-hot={knotHot || undefined}
+                    style={{ "--hue": hueOf(leaf.id) } as React.CSSProperties}
+                    d={`M ${x1} ${y1} L ${xs} ${y1} C ${xs + bend} ${y1}, ${x2 - bend} 0, ${x2} 0`}
+                  />
+                );
+              })}
             {(() => {
               // The wire in your hand, from the socket it was pulled out of.
               const from = pull?.moved ? tree.placed.get(pull.from) : undefined;
@@ -611,6 +941,8 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
             onAdd={() => addNode(null)}
             onPull={startPull(ROOT)}
             onMenu={openMenu(ROOT)}
+            tasksLeft={featuresDone ? tasksLeft : 0}
+            gate={idea.goal === null ? gate : null}
           />
 
           {/* Where the wire being pulled will put its new feature */}
@@ -645,10 +977,7 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
               onText={(text) =>
                 dispatch({ type: "updateFeature", ideaId: idea.id, featureId: f.id, patch: { text } })
               }
-              onToggle={() => {
-                dispatch({ type: "updateFeature", ideaId: idea.id, featureId: f.id, patch: { done: !f.done } });
-                if (!f.done) playLand(4);
-              }}
+              onToggle={() => toggleBuilt(f)}
               onSibling={() => addNode(f.parent, f.id)}
               onChild={() => addNode(f.id)}
               onRemove={(quiet, refocus) => removeNode(f, quiet, refocus)}
@@ -656,6 +985,94 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
               onMenu={openMenu(f.id)}
             />
           ))}
+
+          {/* No final feature yet: the place every branch would meet, one click to make it */}
+          {knotAt && !seeding && (
+            <button
+              type="button"
+              className="knot press"
+              data-hot={knotHot || undefined}
+              aria-label="Add the final feature: every branch joins into it"
+              style={{ translate: `${knotAt.x}px ${knotAt.y}px` }}
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerEnter={() => setKnotHot(true)}
+              onPointerLeave={() => setKnotHot(false)}
+              onFocus={() => setKnotHot(true)}
+              onBlur={() => setKnotHot(false)}
+              onClick={addGoal}
+            >
+              <Flag aria-hidden className="size-[19px]" strokeWidth={2.4} />
+              <span className="knot-label">{knotHot ? "Join everything here" : "Final feature"}</span>
+            </button>
+          )}
+
+          {/* The final feature: where every branch comes together */}
+          {goalAt && idea.goal !== null && (
+            <div
+              ref={register(GOAL)}
+              className="gnode ggoal"
+              data-selected={selected === GOAL}
+              data-ready={complete}
+              data-held={(featuresDone && !complete) || undefined}
+              onPointerDown={() => setSelected(GOAL)}
+              onContextMenu={openMenu(GOAL)}
+              style={
+                {
+                  width: GOAL_W,
+                  translate: `${goalAt.x}px ${goalAt.y}px`,
+                  // How much of the task list is done: the mark fills with it while the idea waits on its tasks.
+                  "--fill": idea.steps.length ? (idea.steps.length - tasksLeft) / idea.steps.length : 1,
+                } as React.CSSProperties
+              }
+            >
+              <div className="flex items-center gap-3">
+                <span className="goal-mark" aria-hidden>
+                  <Flag className="size-[18px]" strokeWidth={2.4} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <AutoText
+                    value={idea.goal}
+                    placeholder="Where it all comes together"
+                    label="Final feature"
+                    autoFocus={focusId === GOAL}
+                    className="font-display text-[16.5px] font-semibold leading-[1.22]"
+                    onChange={(goal) => dispatch({ type: "updateIdea", id: idea.id, patch: { goal } })}
+                    onFocus={() => setSelected(GOAL)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === "Escape") {
+                        e.preventDefault();
+                        e.currentTarget.blur();
+                      }
+                    }}
+                  />
+                  <p className="mt-0.5 text-[12.5px] text-muted">
+                    {idea.features.length === 0
+                      ? "Add features and they join here"
+                      : complete
+                        ? idea.steps.length
+                          ? "Built, and every task is done"
+                          : "Everything is built"
+                        : featuresDone
+                          ? "Built. Tasks still open"
+                          : `${idea.features.length - built} of ${idea.features.length} still to build`}
+                  </p>
+                </div>
+              </div>
+              <span className="node-tools">
+                <button
+                  type="button"
+                  aria-label="Remove the final feature"
+                  title="Remove the final feature"
+                  data-danger
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={removeGoal}
+                >
+                  <Trash2 aria-hidden className="size-[15px]" strokeWidth={2.2} />
+                </button>
+              </span>
+              {gate}
+            </div>
+          )}
         </div>
       )}
 
@@ -678,8 +1095,74 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
               placeholder="Give it a name and press Enter"
               className="mt-4 h-12 w-full rounded-full border border-line bg-night/70 px-5 text-center text-[16px] outline-none placeholder:text-muted focus:border-lilac"
             />
+            {ideaHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(true)}
+                className="press mt-5 inline-flex items-center gap-2 text-[14px] font-medium text-muted hover:text-text"
+              >
+                <History aria-hidden className="size-4" />
+                {ideaHistory.length} finished {ideaHistory.length === 1 ? "idea" : "ideas"}
+              </button>
+            )}
           </form>
         </div>
+      )}
+
+      {/*
+       * With the controls hidden, one button stays: the way between the map and
+       * the idea's tasks. It is a gauge as well as a button. The ring around it
+       * is how far along the other side is (tasks done, seen from the map;
+       * features built, seen from the tasks), and it counts the tasks left.
+       * It sits dim until the pointer comes to it.
+       */}
+      {!controls && idea && (
+        <button
+          type="button"
+          className="view-orb press"
+          data-view={view}
+          data-nudge={(view === "map" && featuresDone && tasksLeft > 0) || undefined}
+          aria-label={view === "map" ? `This idea's tasks${tasksLeft ? `: ${tasksLeft} to do` : ""}` : "Back to the map of features"}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => show(view === "map" ? "tasks" : "map")}
+        >
+          <svg aria-hidden viewBox="0 0 48 48" className="view-orb-ring">
+            <circle cx="24" cy="24" r="21" />
+            <circle
+              cx="24"
+              cy="24"
+              r="21"
+              pathLength={1}
+              strokeDasharray={`${
+                view === "map"
+                  ? idea.steps.length
+                    ? (idea.steps.length - tasksLeft) / idea.steps.length
+                    : 0
+                  : idea.features.length
+                    ? built / idea.features.length
+                    : 0
+              } 1`}
+            />
+          </svg>
+          {view === "map" ? <ListChecks aria-hidden className="size-[18px]" /> : <Workflow aria-hidden className="size-[18px]" />}
+          {view === "map" && tasksLeft > 0 && <span className="view-orb-count">{tasksLeft}</span>}
+          <span className="view-orb-label" aria-hidden>
+            {view === "map" ? (
+              <>
+                Idea tasks
+                <em>{tasksLeft > 0 ? `${tasksLeft} to do` : idea.steps.length ? "all done" : "none yet"}</em>
+              </>
+            ) : (
+              <>
+                Map
+                <em>
+                  {built} of {idea.features.length} built
+                </em>
+              </>
+            )}
+            <kbd>T</kbd>
+          </span>
+        </button>
       )}
 
       {controls && idea && (
@@ -698,15 +1181,50 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
           />
 
           <div className="absolute right-5 top-5 z-20 flex items-center gap-2 sm:right-7 sm:top-6">
+            {/* The idea two ways: its map of features, and its own tasks */}
+            <div role="tablist" aria-label="View of this idea" data-view={view} className="mode-switch view-switch relative">
+              <span aria-hidden className="mode-thumb" />
+              <button type="button" role="tab" aria-selected={view === "map"} title="Map of features (T)" onClick={() => view !== "map" && show("map")}>
+                <Workflow aria-hidden className="size-4" />
+                <span>Map</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "tasks"}
+                aria-label={`This idea's tasks${idea.steps.some((s) => !s.done) ? `: ${idea.steps.filter((s) => !s.done).length} to do` : ""}`}
+                title="This idea's tasks (T)"
+                onClick={() => view !== "tasks" && show("tasks")}
+              >
+                <ListChecks aria-hidden className="size-4" />
+                <span>Idea tasks</span>
+                {tasksLeft > 0 && (
+                  <span className="steps-count" data-nudge={(featuresDone && view === "map") || undefined}>
+                    {tasksLeft}
+                  </span>
+                )}
+              </button>
+            </div>
             <button
               type="button"
-              aria-label="Centre the idea"
-              title="Centre"
-              onClick={() => setPan({ x: 0, y: 0 })}
+              aria-label="Finished ideas"
+              title="Finished ideas"
+              onClick={() => setHistoryOpen(true)}
               className="press grid size-10 place-items-center rounded-full border border-line bg-night/70 text-muted backdrop-blur-sm hover:border-muted hover:text-text"
             >
-              <LocateFixed aria-hidden className="size-[18px]" />
+              <History aria-hidden className="size-[18px]" />
             </button>
+            {view === "map" && (
+              <button
+                type="button"
+                aria-label="Centre the idea"
+                title="Centre"
+                onClick={() => setPan({ x: 0, y: 0 })}
+                className="press grid size-10 place-items-center rounded-full border border-line bg-night/70 text-muted backdrop-blur-sm hover:border-muted hover:text-text"
+              >
+                <LocateFixed aria-hidden className="size-[18px]" />
+              </button>
+            )}
             <HoldToDelete
               what={deleteTarget}
               onDone={removeIdea}
@@ -714,10 +1232,15 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
             />
           </div>
 
-          <footer className="pointer-events-none absolute bottom-6 left-5 right-44 hidden flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-muted md:left-14 md:flex">
+          <footer
+            className="pointer-events-none absolute bottom-6 left-5 right-44 hidden flex-wrap gap-x-5 gap-y-2 text-[12.5px] text-muted md:left-14 md:flex"
+            style={view === "tasks" ? { display: "none" } : undefined}
+          >
             {[
               ["Pull a dot", "new feature"],
-              ["Right-click", "actions"],
+              ["Point at a wire", "add between, or cut"],
+              ["Del", "delete"],
+              ["T", "idea tasks"],
               ["Enter", "type"],
               ["↑ ↓ ← →", "move"],
               ["N", "new idea"],
@@ -734,116 +1257,48 @@ export function Board({ ideas, ideaId, controls, dispatch, onToast }: Props) {
         </>
       )}
 
+      {view === "tasks" && idea && (
+        <IdeaTasks
+          key={idea.id}
+          idea={idea}
+          onAdd={(title, level) => {
+            dispatch({ type: "addStep", ideaId: idea.id, id: uid(), title, feature: null, level });
+            playIdea("step");
+          }}
+          onToggle={toggleStep}
+          onRemove={removeStep}
+          onRename={(task, title) => dispatch({ type: "renameStep", ideaId: idea.id, stepId: task.id, title })}
+          onLevel={(task, level) => {
+            dispatch({ type: "setStepLevel", ideaId: idea.id, stepId: task.id, level });
+            playIdea("step");
+          }}
+          canFinish={complete && !finishing}
+          onFinish={finishIdea}
+        />
+      )}
+
+      {historyOpen && (
+        <IdeaHistory
+          history={ideaHistory}
+          onReopen={(id) => {
+            dispatch({ type: "reopenIdea", id });
+            setHistoryOpen(false);
+            playIdea("reopen");
+          }}
+          onClear={() => dispatch({ type: "clearIdeaHistory" })}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
+
       {menu && idea && (
         <RadialMenu
           x={menu.x}
           y={menu.y}
-          color={menuOn ? hueOf(menuOn.id) : idea.color}
+          color={menuOn ? hueOf(menuOn.id) : menu.id === GOAL ? "#ffc94d" : idea.color}
           slices={slices}
           onClose={() => setMenu(null)}
         />
       )}
-    </div>
-  );
-}
-
-/* ---------- the radial menu ---------- */
-
-interface RadialProps {
-  x: number;
-  y: number;
-  color: string;
-  slices: Slice[];
-  onClose: () => void;
-}
-
-/**
- * A menu you answer with a direction rather than by hunting for a button. Each
- * choice owns a quarter of the circle, so the target is as big as it can be and
- * no two choices sit beside each other: Delete is on the far side from Branch.
- * Move towards a choice and click, or press its arrow key.
- */
-function RadialMenu({ x, y, color, slices, onClose }: RadialProps) {
-  const [hot, setHot] = useState<Way | null>(null);
-  const [angle, setAngle] = useState(0);
-  const centre = useRef<HTMLDivElement>(null);
-
-  /** The choice a point on screen is aimed at, if it is far enough out to mean one. */
-  const aim = (clientX: number, clientY: number) => {
-    const box = centre.current?.getBoundingClientRect();
-    if (!box) return { way: null, degrees: 0 };
-    const dx = clientX - box.left;
-    const dy = clientY - box.top;
-    const degrees = (Math.atan2(dy, dx) * 180) / Math.PI;
-    if (Math.hypot(dx, dy) < 22) return { way: null, degrees };
-    const way: Way = degrees >= -45 && degrees < 45 ? "right" : degrees >= 45 && degrees < 135 ? "down" : degrees >= -135 && degrees < -45 ? "up" : "left";
-    return { way: slices.some((s) => s.way === way && !s.off) ? way : null, degrees };
-  };
-  const choose = (way: Way | null) => {
-    const slice = slices.find((s) => s.way === way && !s.off);
-    onClose();
-    slice?.run();
-  };
-
-  const latest = useRef({ choose, onClose });
-  latest.current = { choose, onClose };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const way = ({ ArrowUp: "up", ArrowRight: "right", ArrowDown: "down", ArrowLeft: "left" } as Record<string, Way>)[e.key];
-      if (!way && e.key !== "Escape") return;
-      // The menu answers these keys; nothing behind it should hear them.
-      e.preventDefault();
-      e.stopPropagation();
-      if (way) latest.current.choose(way);
-      else latest.current.onClose();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, []);
-
-  return (
-    // A veil over the whole board: while the menu is open, a click anywhere answers it.
-    <div
-      className="pie-veil"
-      onPointerMove={(e) => {
-        const at = aim(e.clientX, e.clientY);
-        setHot(at.way);
-        setAngle(at.degrees);
-      }}
-      onPointerDown={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        choose(aim(e.clientX, e.clientY).way);
-      }}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-      }}
-    >
-      <div
-        role="menu"
-        aria-label="Actions"
-        className="pie"
-        style={{ left: x, top: y, "--c": color, "--a": `${angle}deg` } as React.CSSProperties}
-      >
-        <div ref={centre} className="pie-centre" />
-        <div aria-hidden className="pie-ring" />
-        <div aria-hidden className="pie-needle" data-on={hot !== null} />
-        {slices.map((slice) => (
-          <div
-            key={slice.way}
-            role="menuitem"
-            aria-disabled={slice.off || undefined}
-            className="pie-chip"
-            data-way={slice.way}
-            data-hot={hot === slice.way}
-            data-danger={slice.danger || undefined}
-          >
-            {slice.icon}
-            {slice.label}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -871,7 +1326,7 @@ function AutoText({ value, placeholder, label, className, autoFocus, onChange, o
     el.style.height = `${el.scrollHeight}px`;
   }, [value]);
   useLayoutEffect(() => {
-    if (autoFocus) ref.current?.focus();
+    if (autoFocus) ref.current?.focus({ preventScroll: true });
   }, [autoFocus]);
   return (
     <textarea
@@ -904,9 +1359,13 @@ interface RootProps {
   onAdd: () => void;
   onPull: (e: React.PointerEvent) => void;
   onMenu: (e: React.MouseEvent) => void;
+  /** Open tasks, once every feature is built: they are what the idea is waiting on. */
+  tasksLeft: number;
+  /** With no final feature, the way to finish the idea (or to its open tasks) sits here. */
+  gate: React.ReactNode;
 }
 
-function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, onTitle, onAdd, onPull, onMenu }: RootProps) {
+function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, onTitle, onAdd, onPull, onMenu, tasksLeft, gate }: RootProps) {
   const count = idea.features.length;
   const RING = 2 * Math.PI * 17;
   return (
@@ -965,10 +1424,11 @@ function RootNode({ idea, built, at, selected, autoFocus, register, onSelect, on
               ? "Pull the dot out to add a feature"
               : built === 0
                 ? `${count} ${count === 1 ? "feature" : "features"}`
-                : `${built} of ${count} built`}
+                : `${built} of ${count} built${tasksLeft ? ` · ${tasksLeft} ${tasksLeft === 1 ? "task" : "tasks"} left` : ""}`}
           </p>
         </div>
       </div>
+      {gate}
       {/* The socket features are pulled out of. With none yet, it beckons. */}
       <button
         type="button"
@@ -1087,6 +1547,22 @@ function FeatureNode({
           } else if (e.key === "Escape") e.currentTarget.blur();
         }}
       />
+      {/* What you can do to this feature, on the feature: shown when it is pointed at or picked */}
+      {!empty && (
+        <span className="node-tools">
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={`Delete "${feature.text}"`}
+            title={branches ? "Delete this feature and what branches from it (Del)" : "Delete this feature (Del)"}
+            data-danger
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => onRemove(false, false)}
+          >
+            <Trash2 aria-hidden className="size-[15px]" strokeWidth={2.2} />
+          </button>
+        </span>
+      )}
       {/* The socket a branch is pulled out of */}
       <button
         type="button"

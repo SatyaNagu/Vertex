@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { Reorder, useDragControls } from "motion/react";
 import { GripVertical, X } from "lucide-react";
-import type { Task } from "../lib/store";
+import { LEVELS, type Level, type Task } from "../lib/store";
+import { LevelMeter } from "./LevelMeter";
+import { LevelRing } from "./LevelRing";
 
 interface Props {
   task: Task;
   onToggle: (row: HTMLElement, checkbox: HTMLElement) => void;
   onRename: (title: string) => void;
   onRemove: () => void;
+  /** How much the task matters, set from the bars on the row. */
+  onLevel: (level: Level) => void;
 }
 
-export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
+export function TaskRow({ task, onToggle, onRename, onRemove, onLevel }: Props) {
+  const level = task.done ? 0 : (task.level ?? 0);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(task.title);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,13 +51,16 @@ export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
         scale: { type: "spring", duration: 0.3, bounce: 0 },
       }}
       data-done={task.done}
+      data-level={level}
       className="row group relative flex items-start gap-3.5 rounded-xl px-2.5 py-[9px]"
     >
+      {/* The charge around the ring says how much the task matters */}
+      <LevelRing level={level} className="absolute left-[4.5px] top-[5px] size-[35px]" />
       <button
         type="button"
         role="checkbox"
         aria-checked={task.done}
-        aria-label={`Mark "${task.title}" as done`}
+        aria-label={`Mark "${task.title}" as done${level ? `. ${LEVELS[level].name}` : ""}`}
         onClick={(e) => onToggle(e.currentTarget.closest("li")!, e.currentTarget)}
         className="check press mt-[2px] grid flex-none place-items-center"
       >
@@ -100,6 +108,7 @@ export function TaskRow({ task, onToggle, onRename, onRemove }: Props) {
         </button>
       )}
 
+      {!task.done && <LevelMeter level={level} onPick={onLevel} className="mt-[1px]" />}
       {!task.done && (
         <span
           aria-hidden

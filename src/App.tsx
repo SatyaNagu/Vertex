@@ -3,7 +3,7 @@ import { AnimatePresence, Reorder } from "motion/react";
 import { History, Lightbulb, ListChecks, Plus } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { IN_DESKTOP_APP, IS_MAC } from "./lib/env";
-import { ordered, otherObject, useStore, useToday, type Task } from "./lib/store";
+import { LEVELS, ordered, otherObject, readLevel, useStore, useToday, weightOf, type Level, type Task } from "./lib/store";
 import { flyShards } from "./lib/shards";
 import {
   audioState,
@@ -12,6 +12,7 @@ import {
   playCue,
   playFull,
   playLand,
+  playLevel,
   setAmbient,
   setMuted,
   unlockAudio,
@@ -19,6 +20,8 @@ import {
 import { OBJECTS } from "./three/objects";
 import { Board } from "./components/Board";
 import { HistoryPanel } from "./components/HistoryPanel";
+import { LevelMeter } from "./components/LevelMeter";
+import { LevelRing } from "./components/LevelRing";
 import { ObjectMenu } from "./components/ObjectMenu";
 import { TaskRow } from "./components/TaskRow";
 import { Toast, type ToastData } from "./components/Toast";
@@ -34,6 +37,8 @@ export default function App() {
   const [title, setTitle] = useState("");
   const [toast, setToast] = useState<ToastData | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  /** How much the task being typed matters, when set from the bars beside the box. */
+  const [pick, setPick] = useState<Level>(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const viewRef = useRef<ViewportHandle>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -42,7 +47,12 @@ export default function App() {
   const ids = useMemo(() => tasks.map((t) => t.id), [tasks]);
   const total = tasks.length;
   const done = tasks.filter((t) => t.done).length;
-  const progress = total === 0 ? 0 : done / total;
+  // The object fills by weight: finishing a heavy task moves it further.
+  const weight = tasks.reduce((sum, t) => sum + weightOf(t), 0);
+  const progress = weight === 0 ? 0 : tasks.reduce((sum, t) => sum + (t.done ? weightOf(t) : 0), 0) / weight;
+  // What is being typed, read for its exclamation marks. Marks in the text win over the bars.
+  const typed = readLevel(title);
+  const newLevel: Level = typed.level || pick;
   const allDone = total > 0 && done === total;
   const dismissToast = useCallback(() => setToast(null), []);
 
@@ -197,7 +207,13 @@ export default function App() {
       land();
       return;
     }
-    flyShards(row, checkbox, { x: view.left + view.width / 2, y: view.top + view.height * 0.47 }, land);
+    flyShards(row, checkbox, { x: view.left + view.width / 2, y: view.top + view.height * 0.47 }, land, 9 + (task.level ?? 0) * 4);
+  };
+
+  const setLevel = (task: Task, level: Level) => {
+    if ((task.level ?? 0) === level) return;
+    dispatch({ type: "setLevel", id: task.id, level });
+    playLevel(level);
   };
 
   const remove = (task: Task) => {
@@ -224,11 +240,12 @@ export default function App() {
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!typed.title) return;
     // Starting a new list straight after finishing one: clear the old one now.
     if (allDone) finishList();
-    dispatch({ type: "add", title });
+    dispatch({ type: "add", title: typed.title, level: newLevel });
     setTitle("");
+    setPick(0);
     playAdd();
   };
 
@@ -248,6 +265,10 @@ export default function App() {
       e.preventDefault();
       if (i === 0) inputRef.current?.focus();
       else focusRow(i - 1);
+    } else if (e.key === "!" && tasks[i] && !tasks[i].done) {
+      // Each press makes the task matter more, and wraps back to normal.
+      e.preventDefault();
+      setLevel(tasks[i], ((((tasks[i].level ?? 0) + 1) % 4) as Level));
     } else if ((e.key === "Delete" || (IS_MAC && e.key === "Backspace")) && tasks[i]) {
       e.preventDefault();
       remove(tasks[i]);
@@ -262,7 +283,14 @@ export default function App() {
   return (
     <div className="relative h-dvh overflow-hidden bg-night" data-day={today}>
       {mode === "ideas" && (
-        <Board ideas={state.ideas} ideaId={state.ideaId} controls={controls} dispatch={dispatch} onToast={setToast} />
+        <Board
+          ideas={state.ideas}
+          ideaId={state.ideaId}
+          controls={controls}
+          ideaHistory={state.ideaHistory}
+          dispatch={dispatch}
+          onToast={setToast}
+        />
       )}
 
       {mode === "tasks" && (
@@ -331,7 +359,11 @@ export default function App() {
           onSubmit={submit}
           className="mt-7 flex items-center gap-3 border-b border-line pb-3 transition-colors duration-150 has-[input:focus-visible]:border-vertex md:mt-9"
         >
-          <Plus aria-hidden className="size-5 flex-none text-muted" />
+          {/* Exclamation marks in what you type set how much the task matters: the plus shows it as you go */}
+          <span className="relative grid size-5 flex-none place-items-center" data-level={newLevel}>
+            <Plus aria-hidden className="size-5 text-muted transition-colors duration-150" style={newLevel ? { color: LEVELS[newLevel].color } : undefined} />
+            <LevelRing level={newLevel} className="absolute -inset-[9px] size-[38px]" />
+          </span>
           <label htmlFor="new-task" className="sr-only">
             Add a task
           </label>
@@ -347,6 +379,7 @@ export default function App() {
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 setTitle("");
+                setPick(0);
                 e.currentTarget.blur();
               } else if (e.key === "ArrowDown") {
                 e.preventDefault();
@@ -355,10 +388,26 @@ export default function App() {
             }}
             className="min-w-0 flex-1 bg-transparent text-[18px] outline-none placeholder:text-muted"
           />
+          {newLevel > 0 && (
+            <span className="level-tag level-tag-show" style={{ color: LEVELS[newLevel].color }}>
+              {LEVELS[newLevel].name}
+            </span>
+          )}
+          {/* Set how much it matters before it is added: the same bars every task carries */}
+          <LevelMeter
+            level={newLevel}
+            onPick={(level) => {
+              setPick(level);
+              // The bars replace any marks already typed.
+              if (typed.level) setTitle(typed.title);
+              if (level) playLevel(level);
+              inputRef.current?.focus();
+            }}
+          />
           <kbd
             aria-hidden
             className="transition-opacity duration-150"
-            style={{ opacity: title.trim() ? 1 : 0 }}
+            style={{ opacity: typed.title ? 1 : 0 }}
           >
             Enter
           </kbd>
@@ -388,6 +437,7 @@ export default function App() {
                     onToggle={(row, checkbox) => toggle(task, row, checkbox)}
                     onRename={(next) => dispatch({ type: "rename", id: task.id, title: next })}
                     onRemove={() => remove(task)}
+                    onLevel={(level) => setLevel(task, level)}
                   />
                 ))}
               </AnimatePresence>
@@ -412,6 +462,7 @@ export default function App() {
               ["↑ ↓", "move"],
               ["Space", "done"],
               ["Del", "remove"],
+              ["!", "matters more"],
               ["M", state.muted ? "sound on" : "sound off"],
               ["Alt 2", "ideas"],
               ["Ctrl Shift Space", "hide these"],
@@ -458,7 +509,8 @@ export default function App() {
         </div>
       )}
 
-      {controls && <VersionMark />}
+      {/* The version stays, even with the controls hidden */}
+      <VersionMark />
 
       <HistoryPanel
         open={historyOpen}
