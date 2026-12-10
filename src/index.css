@@ -2100,18 +2100,31 @@ button.itasks-label {
   color: var(--muted);
 }
 .unote-pulse {
+  position: relative;
   width: 7px;
   height: 7px;
   border-radius: 999px;
+  background: var(--lilac);
+}
+/* The ring that spreads from the dot is a copy of it that grows and fades.
+   Growing and fading cost nothing to repeat; a changing shadow has the whole
+   note painted again for every frame, for as long as the note is left open. */
+.unote-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   background: var(--lilac);
   animation: unote-pulse 1.8s ease-out infinite;
 }
 @keyframes unote-pulse {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--lilac) 70%, transparent);
+    scale: 1;
+    opacity: 0.7;
   }
   100% {
-    box-shadow: 0 0 0 9px transparent;
+    scale: 3.6;
+    opacity: 0;
   }
 }
 .unote-coords {
@@ -2237,7 +2250,7 @@ button.itasks-label {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .unote-pulse,
+  .unote-pulse::after,
   .unote-old,
   .unote-new {
     animation: none !important;
