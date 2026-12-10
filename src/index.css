@@ -1298,19 +1298,27 @@
     stroke-dashoffset: 30;
   }
 }
-/* Critical: the whole ring breathes */
+/* Critical: the whole ring breathes. Only its size and the glow's strength move,
+   which the graphics card does on its own without anything being drawn again. */
 .level-ring[data-level="3"] {
   animation: level-pulse 1.5s ease-in-out infinite;
+  will-change: scale;
+}
+.level-glow {
+  filter: drop-shadow(0 0 5px currentColor);
+  opacity: 0;
+  animation-name: level-glow !important;
+  will-change: scale, opacity;
 }
 @keyframes level-pulse {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 0 transparent);
-    scale: 1;
-  }
   50% {
-    filter: drop-shadow(0 0 5px currentColor);
     scale: 1.06;
+  }
+}
+@keyframes level-glow {
+  50% {
+    scale: 1.06;
+    opacity: 1;
   }
 }
 .level-tag {
@@ -2259,4 +2267,27 @@ button.itasks-label {
 /* A stand-in list never brings a scrollbar with it. */
 .tasklist:has(.ghosts) {
   overflow: hidden;
+}
+
+/* ---------- A computer that cannot keep up is asked for less ----------
+   Set by the app itself from how long its frames take (see lib/pace.ts). A
+   machine that keeps up never gets any of these. */
+/* Blurring what is behind a button means blurring the turning 3D picture again
+   for every frame. A little more of the button's own colour reads the same. */
+:root:is([data-pace="1"], [data-pace="2"]) * {
+  backdrop-filter: none !important;
+}
+:root:is([data-pace="1"], [data-pace="2"]) :is(.backdrop-blur-sm, .mode-switch, .pie-ring, .view-orb) {
+  background-color: rgb(21 18 28 / 0.9);
+}
+/* The pulse along a built wire still travels, in fewer, larger steps: the whole
+   map is drawn again for each one. */
+:root[data-pace="1"] .wire-flow {
+  animation-timing-function: steps(10);
+}
+:root[data-pace="2"] .wire-flow {
+  animation-timing-function: steps(6);
+}
+:root[data-pace="2"] .shard {
+  filter: none;
 }

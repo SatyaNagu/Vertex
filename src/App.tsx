@@ -6,6 +6,7 @@ import { IN_DESKTOP_APP, IS_MAC } from "./lib/env";
 import { LEVELS, ordered, otherObject, readLevel, useStore, useToday, weightOf, type Level, type Task } from "./lib/store";
 import { flyShards } from "./lib/shards";
 import { useDemo, type Ghost } from "./lib/demo";
+import { watchPace } from "./lib/pace";
 import {
   audioState,
   playAdd,
@@ -105,6 +106,8 @@ export default function App() {
   }, [accent]);
 
   useEffect(() => setMuted(state.muted), [state.muted]);
+  // A computer that cannot keep up is asked for less, by itself.
+  useEffect(() => watchPace(), []);
 
   // The desktop shell does the hiding, so it has to know the Smart hide setting.
   useEffect(() => {
@@ -260,6 +263,36 @@ export default function App() {
       onAction: () => dispatch({ type: "restore", task, index }),
     });
   };
+
+  // The rows are drawn again only when a task changes, not for every letter typed in the
+  // box above them. They reach what a row can do through this, which is always the latest.
+  const rowActs = useRef({ toggle, setLevel, remove });
+  rowActs.current = { toggle, setLevel, remove };
+  const list = useMemo(
+    () => (
+      <Reorder.Group
+        as="ul"
+        axis="y"
+        values={ids}
+        onReorder={(next) => dispatch({ type: "reorder", ids: next as string[] })}
+        className="relative -mx-2.5"
+      >
+        <AnimatePresence initial={false}>
+          {tasks.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              onToggle={(row, checkbox) => rowActs.current.toggle(task, row, checkbox)}
+              onRename={(next) => dispatch({ type: "rename", id: task.id, title: next })}
+              onRemove={() => rowActs.current.remove(task)}
+              onLevel={(level) => rowActs.current.setLevel(task, level)}
+            />
+          ))}
+        </AnimatePresence>
+      </Reorder.Group>
+    ),
+    [tasks, ids, dispatch],
+  );
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -460,26 +493,7 @@ export default function App() {
               onPress={() => inputRef.current?.focus()}
             />
           ) : (
-            <Reorder.Group
-              as="ul"
-              axis="y"
-              values={ids}
-              onReorder={(next) => dispatch({ type: "reorder", ids: next as string[] })}
-              className="relative -mx-2.5"
-            >
-              <AnimatePresence initial={false}>
-                {tasks.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    onToggle={(row, checkbox) => toggle(task, row, checkbox)}
-                    onRename={(next) => dispatch({ type: "rename", id: task.id, title: next })}
-                    onRemove={() => remove(task)}
-                    onLevel={(level) => setLevel(task, level)}
-                  />
-                ))}
-              </AnimatePresence>
-            </Reorder.Group>
+            list
           )}
           {allDone && <p className="mt-3 py-1 text-[14px] text-muted">All done. This list clears itself in a moment.</p>}
         </div>

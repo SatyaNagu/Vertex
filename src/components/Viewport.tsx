@@ -23,6 +23,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
+import { getPace, onPace } from "../lib/pace";
 import { LILAC } from "../three/fillable";
 import { OBJECTS, type ObjectInstance } from "../three/objects";
 
@@ -87,7 +88,15 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
     } catch {
       return; // No WebGL: the list works on its own.
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // A computer that cannot keep up is given fewer pixels to fill, and at the
+    // lightest pace fewer frames. One that keeps up gets the sharpest picture.
+    let pace = getPace();
+    const sharpness = () => {
+      const dpr = window.devicePixelRatio;
+      if (pace === 0) return Math.min(dpr, 2);
+      return pace === 1 ? Math.min(dpr, 1.5) * 0.85 : Math.min(dpr, 1.25) * 0.7;
+    };
+    renderer.setPixelRatio(sharpness());
     renderer.setClearColor(0x000000, 0);
     const canvas = renderer.domElement;
     // Out of flow, so the canvas's own pixel size can never affect layout.
@@ -227,6 +236,11 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
     const ro = new ResizeObserver(resize);
     ro.observe(host);
     resize();
+    const offPace = onPace((next) => {
+      pace = next;
+      renderer.setPixelRatio(sharpness());
+      resize();
+    });
 
     // Orbit: drag to spin, release to coast back into the idle turn.
     let rotY = -0.5;
@@ -275,8 +289,8 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       // Draw about 60 times a second at most, however fast the screen refreshes,
-      // and half that while another window has the focus.
-      if (now - last < (document.hasFocus() ? 12.6 : 31)) return;
+      // and half that while another window has the focus or the computer is struggling.
+      if (now - last < (document.hasFocus() && pace < 2 ? 12.6 : 31)) return;
       const elapsed = (now - last) / 1000;
       const dt = Math.min(0.05, elapsed);
       last = now;
@@ -370,6 +384,7 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      offPace();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
