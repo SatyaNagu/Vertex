@@ -5,6 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { IN_DESKTOP_APP, IS_MAC } from "./lib/env";
 import { LEVELS, ordered, otherObject, readLevel, useStore, useToday, weightOf, type Level, type Task } from "./lib/store";
 import { flyShards } from "./lib/shards";
+import { useDemo, type Ghost } from "./lib/demo";
 import {
   audioState,
   playAdd,
@@ -19,6 +20,7 @@ import {
 } from "./lib/sound";
 import { OBJECTS } from "./three/objects";
 import { Board } from "./components/Board";
+import { GhostList } from "./components/GhostList";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { LevelMeter } from "./components/LevelMeter";
 import { LevelRing } from "./components/LevelRing";
@@ -59,8 +61,42 @@ export default function App() {
 
   const closeHistory = useCallback(() => setHistoryOpen(false), []);
 
-  const object = OBJECTS.find((o) => o.id === state.objectId) ?? OBJECTS[0];
   const mode = state.mode;
+  // While the window is hidden the 3D scene is taken down completely, so the app
+  // costs next to nothing in the tray. It is rebuilt the moment the window shows.
+  const [awake, setAwake] = useState(() => !document.hidden);
+
+  // An empty list is not an empty screen: a stand-in list gets finished by itself
+  // and fills the object, until something is typed. None of it is saved. Leaving the
+  // screen only holds it where it is, so coming back carries on from there.
+  const emptyList = total === 0;
+  const demoOn = mode === "tasks" && emptyList && title === "" && awake && !historyOpen;
+  const demoLive = useRef(false);
+  demoLive.current = demoOn;
+  const ghostTick = (ghost: Ghost) => {
+    const row = document.querySelector<HTMLElement>(`[data-ghost="${ghost.id}"]`);
+    const check = row?.querySelector<HTMLElement>(".check");
+    const view = viewportRef.current?.getBoundingClientRect();
+    if (!row || !check || !view) return;
+    flyShards(
+      row,
+      check,
+      { x: view.left + view.width / 2, y: view.top + view.height * 0.47 },
+      () => demoLive.current && viewRef.current?.kick(),
+      9 + ghost.level * 4,
+    );
+  };
+  const demo = useDemo(demoOn, emptyList, state.objectId, ghostTick);
+  // The moment it stops, anything of it still in the air goes too.
+  useEffect(() => {
+    if (!demoOn) document.querySelectorAll(".shard").forEach((shard) => shard.remove());
+  }, [demoOn]);
+  // Every run shows another shape. With Smart choice on, the one on screen is the one the
+  // next list fills; with it off, the object picked by hand comes back as soon as typing starts.
+  const borrowed = emptyList && (state.smart || title === "");
+  const object = OBJECTS.find((o) => o.id === (borrowed ? demo.objectId : state.objectId)) ?? OBJECTS[0];
+  /** How full the object on screen is: the real list's progress, or the stand-in list's. */
+  const fill = emptyList ? (title === "" ? demo.progress : 0) : progress;
   // The task list takes the colour of its object; the ideas board has its own.
   const accent = mode === "ideas" ? "#b4a5ff" : `#${object.color.toString(16).padStart(6, "0")}`;
   // Before paint, so nothing is ever drawn in the wrong colour first.
@@ -75,9 +111,6 @@ export default function App() {
     if (IN_DESKTOP_APP) void invoke("set_smart_hide", { enabled: state.smartHide }).catch(() => {});
   }, [state.smartHide]);
 
-  // While the window is hidden the 3D scene is taken down completely, so the app
-  // costs next to nothing in the tray. It is rebuilt the moment the window shows.
-  const [awake, setAwake] = useState(() => !document.hidden);
   useEffect(() => {
     const sync = () => setAwake(!document.hidden);
     sync();
@@ -244,6 +277,8 @@ export default function App() {
     if (!typed.title) return;
     // Starting a new list straight after finishing one: clear the old one now.
     if (allDone) finishList();
+    // The object the empty screen was showing is the one this list fills.
+    if (emptyList && state.smart && demo.objectId !== state.objectId) dispatch({ type: "setObject", id: demo.objectId });
     dispatch({ type: "add", title: typed.title, level: newLevel });
     setTitle("");
     setPick(0);
@@ -313,13 +348,20 @@ export default function App() {
           aria-hidden
           className="absolute inset-0 transition-opacity duration-700"
           style={{
-            opacity: progress,
+            opacity: fill,
             background:
               "radial-gradient(42% 44% at 50% 47%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 100%)",
           }}
         />
         {awake && (
-          <Viewport ref={viewRef} objectId={object.id} progress={progress} onCue={playCue} onFull={setAmbient} />
+          <Viewport
+            ref={viewRef}
+            objectId={object.id}
+            progress={fill}
+            // The stand-in list makes no sound: nothing here was asked for.
+            onCue={(name) => !emptyList && playCue(name)}
+            onFull={(id) => setAmbient(emptyList ? null : id)}
+          />
         )}
 
         {controls && (
@@ -336,7 +378,10 @@ export default function App() {
             <ObjectMenu
               objectId={object.id}
               smart={state.smart}
-              onPick={(id) => dispatch({ type: "setObject", id })}
+              onPick={(id) => {
+                dispatch({ type: "setObject", id });
+                demo.show(id);
+              }}
               onSmart={(smart) => dispatch({ type: "setSmart", smart })}
               smartHide={IN_DESKTOP_APP ? state.smartHide : undefined}
               onSmartHide={
@@ -418,10 +463,13 @@ export default function App() {
           onKeyDown={onListKey}
           className="tasklist -mx-2.5 mt-3 min-h-0 flex-1 overflow-y-auto px-2.5 pb-10 pt-1"
         >
-          {total === 0 ? (
-            <p className="px-2.5 py-2 text-[17px] text-muted">
-              Nothing on the list. Type a task and press Enter.
-            </p>
+          {emptyList ? (
+            <GhostList
+              ghosts={demo.ghosts}
+              objectName={object.name.toLowerCase()}
+              quiet={title !== ""}
+              onPress={() => inputRef.current?.focus()}
+            />
           ) : (
             <Reorder.Group
               as="ul"

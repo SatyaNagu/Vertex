@@ -2235,3 +2235,28 @@ button.itasks-label {
     display: none;
   }
 }
+
+/* ---------- The empty list plays a stand-in list: the real rows, a step back ---------- */
+.ghosts {
+  transition: opacity 160ms ease;
+}
+.ghosts[data-quiet="true"] {
+  opacity: 0;
+}
+.ghosts b {
+  font-weight: 600;
+  color: var(--accent);
+  transition: color 300ms ease;
+}
+/* The rows fade themselves in and out, so the step back is on the list. */
+.ghosts ul {
+  opacity: 0.6;
+}
+.ghosts .row {
+  background: none;
+}
+
+/* A stand-in list never brings a scrollbar with it. */
+.tasklist:has(.ghosts) {
+  overflow: hidden;
+}
