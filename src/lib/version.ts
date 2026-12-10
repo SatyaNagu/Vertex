@@ -5,7 +5,14 @@ const SEEN_KEY = "vertex:seen-version";
 
 /** What each version brought, newest first: the lines an update note shows. Keep them short. */
 const NEWS: { version: string; lines: string[] }[] = [
-  { version: "1.2.1", lines: ["An update now says so once, here, and then stays quiet"] },
+  {
+    version: "1.3.0",
+    lines: [
+      "An empty list plays: a stand-in list finishes itself and builds the object",
+      "Vertex asks less of a slower computer, by itself",
+      "An update says so once, here, and then stays quiet",
+    ],
+  },
   {
     version: "1.2.0",
     lines: [
