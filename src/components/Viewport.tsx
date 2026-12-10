@@ -30,6 +30,8 @@ import { OBJECTS, type ObjectInstance } from "../three/objects";
 const NIGHT = 0x15121c;
 const AXIS_X = 0xe0556b;
 const AXIS_Y = 0x7fbf4d;
+/** With no mouse or key for this long, the app counts as left alone. */
+const LEFT_ALONE_MS = 30_000;
 
 function glowTexture() {
   const c = document.createElement("canvas");
@@ -297,11 +299,21 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
     const start = performance.now();
     let last = start;
     let raf = 0;
+
+    // When the app was last touched. Left alone for a while with nothing happening
+    // to the object, its slow turn is drawn half as often; the first touch brings
+    // the full picture back.
+    let touched = start;
+    let quiet = false;
+    const touch = () => (touched = performance.now());
+    const TOUCHES = ["pointermove", "pointerdown", "keydown", "wheel"] as const;
+    TOUCHES.forEach((name) => window.addEventListener(name, touch, { passive: true }));
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       // Draw about 60 times a second at most, however fast the screen refreshes,
       // and half that while another window has the focus or the computer is struggling.
-      if (now - last < (document.hasFocus() && pace < 2 ? 12.6 : 31)) return;
+      const away = quiet && now - touched > LEFT_ALONE_MS;
+      if (now - last < (document.hasFocus() && pace < 2 && !away ? 12.6 : 31)) return;
       if (
         resting &&
         !stale &&
@@ -401,15 +413,9 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
 
       renderer.render(scene, camera);
       stale = false;
-      resting =
-        still &&
-        !dragging &&
-        shown === goal &&
-        fullStart < 0 &&
-        burstAt < 0 &&
-        Math.abs(vel) < 0.004 &&
-        Math.abs(rotX) < 0.004 &&
-        now - kickRef.current > 1400;
+      // Nothing is happening to the object but its own slow turn.
+      quiet = !dragging && shown === goal && fullStart < 0 && burstAt < 0 && now - kickRef.current > 1400;
+      resting = still && quiet && Math.abs(vel) < 0.004 && Math.abs(rotX) < 0.004;
     };
     raf = requestAnimationFrame(tick);
 
@@ -419,6 +425,7 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
       offPace();
       document.removeEventListener("visibilitychange", redraw);
       window.removeEventListener("focus", redraw);
+      TOUCHES.forEach((name) => window.removeEventListener(name, touch));
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
