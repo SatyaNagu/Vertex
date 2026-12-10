@@ -399,7 +399,9 @@ src/
     LevelRing.tsx         the arc around a task's ring that shows it
     ObjectMenu.tsx        the object picker, Smart choice, Smart hide
     HistoryPanel.tsx      finished lists
+    GhostList.tsx         the stand-in list an empty screen plays
     VersionMark.tsx       the version in the corner
+    UpdateNote.tsx        the one-time note after an update
     Toast.tsx             messages with Undo
   three/
     fillable.ts           wireframe meshes that colour in from the ground up
@@ -409,6 +411,9 @@ src/
     env.ts                whether this is the desktop app, and whether it is a Mac
     sound.ts              every sound, synthesised
     shards.ts             the fragments that fly into the object
+    demo.ts               what an empty screen plays, step by step
+    pace.ts               asks less of a computer that cannot keep up
+    version.ts            the version, and what each one brought
 src-tauri/
   src/lib.rs              tray, hide-on-close, single instance, F8, autostart
   src/storage.rs          the file your lists are kept in, and its backups
