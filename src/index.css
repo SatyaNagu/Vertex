@@ -371,6 +371,9 @@
   stroke-width: 2.6;
 }
 /* A pulse that keeps travelling along the wire of every built feature */
+.wire-flows {
+  will-change: transform;
+}
 .wire-flow {
   fill: none;
   stroke: #fff;

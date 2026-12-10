@@ -735,6 +735,9 @@ export function Board({ ideas, ideaId, controls, ideaHistory, dispatch, onToast 
           { way: "left", label: "Delete idea", icon: <Trash2 aria-hidden className="size-4" strokeWidth={2.2} />, danger: true, run: removeIdea },
         ];
 
+  // Filled in while the wires are drawn below, and drawn after them.
+  const pulses: { key: string; d: string }[] = [];
+
   return (
     <div
       ref={boardRef}
@@ -833,8 +836,7 @@ export function Board({ ideas, ideaId, controls, ideaHistory, dispatch, onToast 
                     style={ready ? undefined : { transitionDelay: delay }}
                     d={d}
                   />
-                  {/* The pulse runs along every wire from the idea to a built feature */}
-                  {flowing.has(f.id) && <path className="wire-flow" d={d} />}
+                  {flowing.has(f.id) && pulses.push({ key: f.id, d }) && null}
                   <path className="wire-hit" d={d} />
                   <g className="wire-add">
                     <title>Add a feature here, in between</title>
@@ -881,7 +883,7 @@ export function Board({ ideas, ideaId, controls, ideaHistory, dispatch, onToast 
                     onClick={() => addNode(leaf.id === ROOT ? null : leaf.id)}
                   >
                     <path className="wire wire-join" pathLength={1} data-done={leaf.done} d={d} />
-                    {leaf.done && <path className="wire-flow" d={d} />}
+                    {leaf.done && pulses.push({ key: `join-${leaf.id}`, d }) && null}
                     <path className="wire-hit" d={d} />
                     <g className="wire-add">
                       <title>Add a feature here, before the final feature</title>
@@ -927,6 +929,14 @@ export function Board({ ideas, ideaId, controls, ideaHistory, dispatch, onToast 
                 </g>
               );
             })()}
+          </svg>
+          {/* The pulse that runs along every wire to a built feature. The pulses
+              move on every frame, so they have a picture of their own: only they
+              are drawn again each time, not the wires and features around them. */}
+          <svg aria-hidden className="wire-flows pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1">
+            {pulses.map((p) => (
+              <path key={p.key} className="wire-flow" d={p.d} />
+            ))}
           </svg>
 
           <RootNode
