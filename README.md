@@ -14,9 +14,9 @@ Finish the list and the model comes alive. Beside it, a node graph for planning 
 [![Build check](https://github.com/SatyaNagu/Vertex/actions/workflows/build.yml/badge.svg)](https://github.com/SatyaNagu/Vertex/actions/workflows/build.yml)
 [![MIT licence](https://img.shields.io/github/license/SatyaNagu/Vertex?color=5fe3c0)](LICENSE)
 
-**Version 1.2 is out.** Tasks can now say how much they matter, and every idea in [Ideas](#ideas) has its own task list and a final feature to finish on.
+**Version 1.3 is out.** An empty list now shows Vertex at work instead of an empty screen, and the app asks less of a slower computer.
 
-[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v1.2.0/Vertex_1.2.0_x64_en-US.msi) · [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v1.2.0/Vertex_1.2.0_universal.dmg) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
+[**Download for Windows**](https://github.com/SatyaNagu/Vertex/releases/download/v1.3.0/Vertex_1.3.0_x64_en-US.msi) · [**Download for Mac**](https://github.com/SatyaNagu/Vertex/releases/download/v1.3.0/Vertex_1.3.0_universal.dmg) · [Watch the demo](docs/demo.mp4) · [User guide](#user-guide) · [Changelog](CHANGELOG.md)
 
 <img src="docs/hero.png" alt="Vertex: a task list, with bars beside each task showing how much it matters, next to a wireframe heart that is half filled in" />
 
@@ -24,16 +24,17 @@ Finish the list and the model comes alive. Beside it, a node graph for planning 
 
 ## What's new
 
-**Version 1.2.0** makes tasks and ideas say more with fewer clicks.
+**Version 1.3.0** gives the empty screen something to show, and runs lighter on slower computers.
 
-- **How much a task matters.** Every task carries three small bars. One click marks it Important, Urgent or Critical. Heavier tasks rise to the top and fill more of the object when you finish them.
-- **Ideas have their own tasks.** Each idea has a task list of its own, one click away from its map. The main Tasks screen stays your general list.
-- **A final feature, and finishing an idea.** Every branch of an idea can meet in one final feature. When every feature is built and every task for the idea is done, the idea can be finished and moves to **Finished ideas**.
-- **Shaping an idea is quicker.** Pull a wire out of a feature to grow a new one. Point at a wire to add a feature in between or to cut one off. Every feature carries its own delete button.
-- **Your lists live in a file, with backups.** Vertex writes one plain file and keeps a backup for each of the last fourteen days.
+- **An empty list is no longer an empty screen.** With nothing on the list, a stand-in list arrives, gets finished one task at a time, and fills the object. Every run builds a different object. Type one letter and it is gone: the screen is yours.
+- **Lighter on slower computers.** Vertex watches how long its own frames take and asks for less by itself when the computer cannot keep up. On a computer with no working graphics card the object rests until something happens to it.
+- **Typing stays quick on a long list.** The list is no longer drawn again for every letter.
+- **An update says so once.** After an update, a small note by the version says what is new. Click it and it does not come back.
+- **"Move finished to History" is gone.** Finished tasks still go to History when the whole list is done, and at the start of a new day.
 
 | Version | Windows | Mac | What it brought |
 | --- | :---: | :---: | --- |
+| [1.3.0](https://github.com/SatyaNagu/Vertex/releases/tag/v1.3.0) | ✓ | ✓ | An empty screen that shows the app at work, a lighter app on slower computers, and a one-time note after an update |
 | [1.2.0](https://github.com/SatyaNagu/Vertex/releases/tag/v1.2.0) | ✓ | ✓ | Importance for tasks, a task list and a final feature for every idea, Finished ideas, and lists kept in a file with daily backups |
 | [1.0.0](https://github.com/SatyaNagu/Vertex/releases/tag/v1.0.0) | ✓ | ✓ | A new Windows installer (`.msi`), without the helper file that antivirus programs were flagging |
 | [0.2.0](https://github.com/SatyaNagu/Vertex/releases/tag/v0.2.0) | ✓ | ✓ | The Mac version and Ideas |
@@ -108,19 +109,19 @@ Each release holds two separate files, one per platform. Version 0.2.0 was the f
 
 | Platform | File | Works on |
 | --- | --- | --- |
-| **Windows** | [Vertex_1.2.0_x64_en-US.msi](https://github.com/SatyaNagu/Vertex/releases/download/v1.2.0/Vertex_1.2.0_x64_en-US.msi) | Windows 10 and 11, 64-bit |
-| **macOS** | [Vertex_1.2.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v1.2.0/Vertex_1.2.0_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
+| **Windows** | [Vertex_1.3.0_x64_en-US.msi](https://github.com/SatyaNagu/Vertex/releases/download/v1.3.0/Vertex_1.3.0_x64_en-US.msi) | Windows 10 and 11, 64-bit |
+| **macOS** | [Vertex_1.3.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v1.3.0/Vertex_1.3.0_universal.dmg) | macOS 12 or newer, Apple Silicon and Intel |
 
 Older versions are on the [Releases](https://github.com/SatyaNagu/Vertex/releases) page.
 
 ### Windows
 
-1. Download [Vertex_1.2.0_x64_en-US.msi](https://github.com/SatyaNagu/Vertex/releases/download/v1.2.0/Vertex_1.2.0_x64_en-US.msi) (about 5 MB).
+1. Download [Vertex_1.3.0_x64_en-US.msi](https://github.com/SatyaNagu/Vertex/releases/download/v1.3.0/Vertex_1.3.0_x64_en-US.msi) (about 5 MB).
 2. Run it. The installer is not code-signed, so Windows may show a "Windows protected your PC" notice. Choose **More info**, then **Run anyway**.
 3. Windows asks for permission to install, because Vertex is installed for everyone who uses the computer. Choose **Yes**.
 4. Open Vertex from the Start menu or the desktop shortcut.
 
-**Coming from 1.0.0?** Run the new installer over it. It closes Vertex first if it is running, and your tasks, ideas and History carry over.
+**Coming from 1.0.0 or later?** Run the new installer over it. It closes Vertex first if it is running, and your tasks, ideas and History carry over.
 
 **Coming from 0.2.0 or earlier?** Those versions used a different installer, so remove the old one first: **Settings → Apps → Installed apps → Vertex → Uninstall**. Leave **Delete the application data** unticked and your tasks, ideas and History carry over. Then check that **Start with Windows** is still ticked on the tray icon, if you use it.
 
@@ -130,7 +131,7 @@ Requires Windows 10 or 11, 64-bit. Vertex uses Microsoft's WebView2, which is bu
 
 ### macOS
 
-1. Download [Vertex_1.2.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v1.2.0/Vertex_1.2.0_universal.dmg). It works on both Apple Silicon and Intel Macs.
+1. Download [Vertex_1.3.0_universal.dmg](https://github.com/SatyaNagu/Vertex/releases/download/v1.3.0/Vertex_1.3.0_universal.dmg). It works on both Apple Silicon and Intel Macs.
 2. Open it and drag **Vertex** into **Applications**.
 3. Open Vertex. The app is not notarised by Apple, so the first time macOS will refuse to open it. Go to **System Settings → Privacy & Security**, scroll down, and choose **Open Anyway**.
 
@@ -369,8 +370,8 @@ The disk image is written to `src-tauri/target/universal-apple-darwin/release/bu
 Releases build themselves. Push a version tag and GitHub builds the Windows installer and the Mac disk image from source and attaches them to a new release:
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.3.0
+git push origin v1.3.0
 ```
 
 Bump the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` first, so the installers carry the same number, and update the download links on this page.
