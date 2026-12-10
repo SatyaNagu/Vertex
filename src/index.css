@@ -2291,3 +2291,12 @@ button.itasks-label {
 :root[data-pace="2"] .shard {
   filter: none;
 }
+
+/* ---------- A computer that draws with its processor alone ----------
+   With no graphics card at work (see lib/pace.ts) anything that loops forever
+   is paid for by the processor all day. It plays once, then rests. */
+:root[data-soft] *,
+:root[data-soft] *::before,
+:root[data-soft] *::after {
+  animation-iteration-count: 1 !important;
+}

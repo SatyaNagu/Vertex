@@ -3,7 +3,7 @@
 ## 1.3.0
 
 - **An empty list is no longer an empty screen.** When there is nothing on the list, Vertex shows what it does: a stand-in list arrives, gets finished one task at a time, and each finished task breaks into shards that fill the object. Every run builds another shape, picked at random. It makes no sound and none of it is saved. Type the first letter of a real task and it is gone; leave the screen and come back, and it carries on from where it was.
-- **Lighter on slower computers.** Vertex watches how long its own frames take. On a computer that cannot keep up it asks for less by itself: no blur behind the round buttons, no extra pixels for a dense screen and, if that is not enough, a calmer 3D picture. A computer that keeps up sees no change. Nothing has to be set.
+- **Lighter on slower computers.** Vertex watches how long its own frames take. On a computer that cannot keep up it asks for less by itself: no blur behind the round buttons, no extra pixels for a dense screen and, if that is not enough, a calmer 3D picture. On a computer with no working graphics card the object rests until something happens to it, and the empty screen shows one still list, instead of moving all day. A computer that keeps up sees no change. Nothing has to be set.
 - **Typing stays quick on a long list.** The list is no longer drawn again for every letter typed into the box above it.
 - **An update says so once.** After an update, a small note by the version says what is new. Click it and it does not come back. The version itself no longer changes what it says.
 - **"Move finished to History" is gone.** Finished tasks still go to History when the whole list is done, and at the start of a new day.

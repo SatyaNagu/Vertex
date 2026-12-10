@@ -23,7 +23,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from "three";
-import { getPace, onPace } from "../lib/pace";
+import { drawnBySoftware, getPace, noteGraphics, onPace } from "../lib/pace";
 import { LILAC } from "../three/fillable";
 import { OBJECTS, type ObjectInstance } from "../three/objects";
 
@@ -92,6 +92,15 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
     // screen, and at the lightest pace it draws fewer frames. The picture never
     // goes below the screen's own pixels: stretching a smaller one costs a weak
     // computer more than it saves, and it looks soft.
+    const gl = renderer.getContext();
+    const card = gl.getExtension("WEBGL_debug_renderer_info");
+    noteGraphics(card ? String(gl.getParameter(card.UNMASKED_RENDERER_WEBGL)) : "");
+    // With no graphics card at work every frame is paid for by the processor. The
+    // object then rests until something happens to it, the way a 3D editor's own
+    // viewport does, instead of turning all day.
+    const still = drawnBySoftware();
+    let resting = false;
+    let stale = true; // the picture has to be drawn again, whatever else is true
     let pace = getPace();
     const sharpness = () => Math.min(window.devicePixelRatio, pace === 0 ? 2 : pace === 1 ? 1.5 : 1);
     renderer.setPixelRatio(sharpness());
@@ -230,7 +239,11 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
       camera.position.set(0, 0.75 * pull, 5.5 * pull);
       camera.lookAt(target);
       camera.updateProjectionMatrix();
+      stale = true;
     };
+    const redraw = () => (stale = true);
+    document.addEventListener("visibilitychange", redraw);
+    window.addEventListener("focus", redraw);
     const ro = new ResizeObserver(resize);
     ro.observe(host);
     resize();
@@ -289,6 +302,17 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
       // Draw about 60 times a second at most, however fast the screen refreshes,
       // and half that while another window has the focus or the computer is struggling.
       if (now - last < (document.hasFocus() && pace < 2 ? 12.6 : 31)) return;
+      if (
+        resting &&
+        !stale &&
+        !dragging &&
+        objectRef.current === loadedId &&
+        targetRef.current === shown &&
+        now - kickRef.current > 1400
+      ) {
+        last = now;
+        return;
+      }
       const elapsed = (now - last) / 1000;
       const dt = Math.min(0.05, elapsed);
       last = now;
@@ -306,7 +330,7 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
 
       if (!dragging) {
         // Linger on the front and back, where shapes read best; move quickly through the side views.
-        const idle = calm ? 0 : 0.17 + 0.95 * Math.sin(rotY) ** 2;
+        const idle = calm || still ? 0 : 0.17 + 0.95 * Math.sin(rotY) ** 2;
         vel += (idle - vel) * (1 - Math.exp(-dt * 2.2));
         rotY += vel * dt;
         rotX += (0 - rotX) * (1 - Math.exp(-dt * 2.5));
@@ -376,6 +400,16 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
       glowMat.opacity = shown * (0.42 + 0.3 * flash);
 
       renderer.render(scene, camera);
+      stale = false;
+      resting =
+        still &&
+        !dragging &&
+        shown === goal &&
+        fullStart < 0 &&
+        burstAt < 0 &&
+        Math.abs(vel) < 0.004 &&
+        Math.abs(rotX) < 0.004 &&
+        now - kickRef.current > 1400;
     };
     raf = requestAnimationFrame(tick);
 
@@ -383,6 +417,8 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
       cancelAnimationFrame(raf);
       ro.disconnect();
       offPace();
+      document.removeEventListener("visibilitychange", redraw);
+      window.removeEventListener("focus", redraw);
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OBJECTS } from "../three/objects";
+import { drawnBySoftware, onPace } from "./pace";
 import { weightOf, type Level } from "./store";
 
 /** A stand-in task: it looks like a task, and it is never saved. */
@@ -107,8 +108,18 @@ export function useDemo(play: boolean, empty: boolean, home: string, onTick: (gh
   tickRef.current = onTick;
   /** Time still to wait at this place, kept across a pause. */
   const left = useRef(0);
-  // Asked for less motion: one still picture of a list half done.
-  const calm = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  // Asked for less motion, or on a computer where every frame is paid for by the
+  // processor: one still picture of a list half done, instead of a show that never ends.
+  const [calm, setCalm] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches || drawnBySoftware(),
+  );
+  useEffect(() => {
+    const see = () => {
+      if (drawnBySoftware()) setCalm(true);
+    };
+    see();
+    return onPace(see);
+  }, []);
 
   // Shapes come out of a shuffled bag: random, never the same twice running, and all of them get seen.
   const bag = useRef<string[]>([]);

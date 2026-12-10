@@ -66,6 +66,24 @@ function set(next: Pace, tried = saved.tried) {
 
 export const getPace = () => pace;
 
+let soft = false;
+/** True when the 3D picture is drawn by the processor alone, with no graphics card at work. */
+export const drawnBySoftware = () => soft;
+
+/**
+ * The 3D view says what draws its picture. With no graphics card at work every
+ * frame is paid for by the processor, however smooth it looks on screen, so the
+ * app goes straight to the lightest pace and does not try for more.
+ */
+export function noteGraphics(name: string) {
+  if (soft || saved.held || !/swiftshader|basic render|llvmpipe|softpipe|software/i.test(name)) return;
+  soft = true;
+  document.documentElement.dataset.soft = "";
+  // Whoever follows the pace hears of this too, also when the pace was the lightest already.
+  if (pace === 2) listeners.forEach((tell) => tell(pace));
+  else set(2);
+}
+
 /** Be told when the pace changes. Returns the way to stop being told. */
 export function onPace(tell: (pace: Pace) => void): () => void {
   listeners.add(tell);
@@ -134,7 +152,7 @@ export function watchPace(): () => void {
       // It held: this is the pace now.
       trying = false;
       set(pace, Date.now());
-    } else if (!trying && pace > 0 && mayTry && smoothRuns >= STEADY_RUNS) {
+    } else if (!trying && pace > 0 && mayTry && !soft && smoothRuns >= STEADY_RUNS) {
       trying = true;
       set((pace - 1) as Pace);
       rest();
