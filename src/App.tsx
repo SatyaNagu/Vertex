@@ -261,17 +261,6 @@ export default function App() {
     });
   };
 
-  const clearDone = () => {
-    const before = { tasks: state.tasks, history: state.history, objectId: state.objectId };
-    dispatch({ type: "archiveDone" });
-    setToast({
-      id: Date.now(),
-      message: `Moved ${done} finished to History`,
-      actionLabel: "Undo",
-      onAction: () => dispatch({ type: "rewind", ...before }),
-    });
-  };
-
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!typed.title) return;
@@ -491,15 +480,6 @@ export default function App() {
                 ))}
               </AnimatePresence>
             </Reorder.Group>
-          )}
-          {done > 0 && !allDone && (
-            <button
-              type="button"
-              onClick={clearDone}
-              className="press mt-3 rounded-md px-0 py-1 text-[14px] font-medium text-muted hover:text-text"
-            >
-              Move {done} finished to History
-            </button>
           )}
           {allDone && <p className="mt-3 py-1 text-[14px] text-muted">All done. This list clears itself in a moment.</p>}
         </div>
