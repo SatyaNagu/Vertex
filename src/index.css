@@ -1235,13 +1235,11 @@
   margin-right: 2px;
   background: color-mix(in srgb, var(--lilac) 55%, transparent);
 }
-.vmark:hover .vmark-coords,
-.vmark[data-fresh="true"] .vmark-coords {
+.vmark:hover .vmark-coords {
   translate: 0 -100%;
   opacity: 0;
 }
-.vmark:hover .vmark-name,
-.vmark[data-fresh="true"] .vmark-name {
+.vmark:hover .vmark-name {
   translate: 0 0;
   opacity: 1;
 }
@@ -2029,5 +2027,211 @@ button.itasks-label {
 @media (prefers-reduced-motion: reduce) {
   .view-orb[data-nudge] .view-orb-count {
     animation: none !important;
+  }
+}
+
+/*
+ * The update note: said once after an update, on the main screen. It rises out
+ * of the version mark in the corner, joined to its point by a stem, and shows
+ * the vertex moving: each coordinate that changed rolls from the old number to
+ * the new one.
+ */
+.unote {
+  position: absolute;
+  z-index: 40;
+  right: 22px;
+  bottom: 58px;
+  width: 308px;
+  padding: 18px 18px 16px;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, var(--lilac) 55%, var(--line));
+  background:
+    radial-gradient(120% 90% at 100% 100%, color-mix(in srgb, var(--lilac) 16%, transparent), transparent 70%),
+    color-mix(in srgb, var(--night) 94%, transparent);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--lilac) 9%, transparent),
+    0 24px 60px -20px rgb(0 0 0 / 0.85);
+  backdrop-filter: blur(10px);
+  transform-origin: calc(100% - 8px) calc(100% + 34px);
+  transition:
+    opacity 260ms ease,
+    scale 420ms var(--ease-out-strong),
+    translate 420ms var(--ease-out-strong);
+}
+@starting-style {
+  .unote {
+    opacity: 0;
+    scale: 0.6;
+    translate: 0 14px;
+  }
+}
+.unote[data-closing] {
+  opacity: 0;
+  scale: 0.6;
+  translate: 0 14px;
+  transition-duration: 220ms;
+}
+.unote-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lilac);
+}
+.unote-from {
+  margin-left: auto;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--muted);
+}
+.unote-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--lilac);
+  animation: unote-pulse 1.8s ease-out infinite;
+}
+@keyframes unote-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--lilac) 70%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 9px transparent;
+  }
+}
+.unote-coords {
+  display: flex;
+  gap: 16px;
+  margin-top: 12px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 36px;
+  color: var(--text);
+}
+.unote-coords > span {
+  display: flex;
+  gap: 5px;
+}
+.unote-coords i {
+  font-style: normal;
+}
+.unote-coords i[data-ax="x"] {
+  color: #ff6b81;
+}
+.unote-coords i[data-ax="y"] {
+  color: #5fe3c0;
+}
+.unote-coords i[data-ax="z"] {
+  color: #6cc4ff;
+}
+.unote-num {
+  display: grid;
+  height: 36px;
+  overflow: hidden;
+}
+.unote-num b {
+  grid-area: 1 / 1;
+  font-weight: 700;
+}
+/* A coordinate that changed: the old number leaves upwards, the new one comes up after it */
+.unote-old {
+  animation: unote-leave 520ms var(--ease-out-strong) 900ms both;
+}
+[data-moved] .unote-new {
+  color: var(--lilac);
+  animation: unote-arrive 520ms var(--ease-out-strong) 900ms both;
+}
+[data-moved]:nth-child(3) .unote-old,
+[data-moved]:nth-child(3) .unote-new {
+  animation-delay: 1060ms;
+}
+@keyframes unote-leave {
+  to {
+    translate: 0 -100%;
+    opacity: 0;
+  }
+}
+@keyframes unote-arrive {
+  from {
+    translate: 0 100%;
+    opacity: 0;
+  }
+}
+.unote-name {
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+.unote-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.unote-list li {
+  position: relative;
+  padding-left: 16px;
+}
+.unote-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  rotate: 45deg;
+  background: var(--lilac);
+}
+.unote-ok {
+  display: flex;
+  width: 100%;
+  height: 38px;
+  margin-top: 16px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 999px;
+  background: var(--lilac);
+  color: var(--night);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.unote-ok:hover {
+  filter: brightness(1.08);
+}
+/* The stem: from the note down to the point of the version mark */
+.unote-stem {
+  position: absolute;
+  right: 7px;
+  top: 100%;
+  width: 1px;
+  height: 30px;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--lilac) 60%, transparent), var(--lilac));
+}
+@media (max-width: 520px) {
+  .unote {
+    width: auto;
+    left: 14px;
+    right: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .unote-pulse,
+  .unote-old,
+  .unote-new {
+    animation: none !important;
+  }
+  .unote-old {
+    display: none;
   }
 }

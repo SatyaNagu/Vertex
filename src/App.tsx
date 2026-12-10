@@ -25,6 +25,7 @@ import { LevelRing } from "./components/LevelRing";
 import { ObjectMenu } from "./components/ObjectMenu";
 import { TaskRow } from "./components/TaskRow";
 import { Toast, type ToastData } from "./components/Toast";
+import { UpdateNote } from "./components/UpdateNote";
 import { VersionMark } from "./components/VersionMark";
 import { Viewport, type ViewportHandle } from "./components/Viewport";
 
@@ -511,6 +512,8 @@ export default function App() {
 
       {/* The version stays, even with the controls hidden */}
       <VersionMark />
+      {/* Said once after an update, until it is acknowledged */}
+      <UpdateNote />
 
       <HistoryPanel
         open={historyOpen}
