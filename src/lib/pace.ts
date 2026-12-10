@@ -26,12 +26,16 @@ interface Saved {
   pace: Pace;
   /** When everything was last tried again. */
   tried: number;
+  /** Set by hand in the saved value to keep one pace, for testing. */
+  held?: boolean;
 }
 
 function read(): Saved {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "") as Partial<Saved>;
-    if (saved.pace === 0 || saved.pace === 1 || saved.pace === 2) return { pace: saved.pace, tried: saved.tried ?? 0 };
+    if (saved.pace === 0 || saved.pace === 1 || saved.pace === 2) {
+      return { pace: saved.pace, tried: saved.tried ?? 0, held: saved.held === true };
+    }
   } catch {
     /* nothing saved yet */
   }
@@ -74,6 +78,7 @@ export function onPace(tell: (pace: Pace) => void): () => void {
  * says nothing about the computer.
  */
 export function watchPace(): () => void {
+  if (saved.held) return () => {};
   let raf = 0;
   let last = 0;
   let quietUntil = performance.now() + SETTLE_MS;
@@ -96,8 +101,12 @@ export function watchPace(): () => void {
     const sorted = frames.slice().sort((a, b) => a - b);
     const usual = sorted[sorted.length >> 1];
     const stuck = sorted.filter((ms) => ms > STUCK_MS).length;
+    // Frames that are all the same length are the screen's own speed (a 30 Hz
+    // screen, a battery saver): slow by the clock, but steady, and nothing asked
+    // for less would change it.
+    const even = sorted[Math.floor(sorted.length * 0.9)] - sorted[Math.floor(sorted.length * 0.1)] < 2.5;
     frames.length = 0;
-    const slow = usual > SLOW_MS || stuck > FRAMES * 0.08;
+    const slow = (usual > SLOW_MS && !even) || stuck > FRAMES * 0.08;
     if (slow) {
       smoothRuns = 0;
       slowRuns += 1;
@@ -116,7 +125,7 @@ export function watchPace(): () => void {
       return;
     }
     slowRuns = 0;
-    if (usual > SMOOTH_MS) {
+    if (usual > SMOOTH_MS && !even) {
       smoothRuns = 0;
       return;
     }
@@ -141,7 +150,7 @@ export function watchPace(): () => void {
     if (!last) {
       // Just came back: give it a moment before judging.
       last = now;
-      quietUntil = Math.max(quietUntil, now + 1000);
+      quietUntil = Math.max(quietUntil, now + 2000);
       return;
     }
     const ms = now - last;

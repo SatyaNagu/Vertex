@@ -88,14 +88,12 @@ export function Viewport({ objectId, progress, onCue, onFull, ref }: Props) {
     } catch {
       return; // No WebGL: the list works on its own.
     }
-    // A computer that cannot keep up is given fewer pixels to fill, and at the
-    // lightest pace fewer frames. One that keeps up gets the sharpest picture.
+    // A computer that cannot keep up is not asked for the extra pixels of a dense
+    // screen, and at the lightest pace it draws fewer frames. The picture never
+    // goes below the screen's own pixels: stretching a smaller one costs a weak
+    // computer more than it saves, and it looks soft.
     let pace = getPace();
-    const sharpness = () => {
-      const dpr = window.devicePixelRatio;
-      if (pace === 0) return Math.min(dpr, 2);
-      return pace === 1 ? Math.min(dpr, 1.5) * 0.85 : Math.min(dpr, 1.25) * 0.7;
-    };
+    const sharpness = () => Math.min(window.devicePixelRatio, pace === 0 ? 2 : pace === 1 ? 1.5 : 1);
     renderer.setPixelRatio(sharpness());
     renderer.setClearColor(0x000000, 0);
     const canvas = renderer.domElement;
