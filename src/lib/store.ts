@@ -112,6 +112,8 @@ export interface State {
   controls: boolean;
   /** Smart hide: go to the tray when minimised or when another window comes in front. */
   smartHide: boolean;
+  /** The keys that show and hide the desktop app from anywhere (see lib/hotkey.ts). */
+  hotkey: string;
   history: Batch[];
   /** Finished ideas, newest first. */
   ideaHistory: DoneIdea[];
@@ -134,6 +136,7 @@ export type Action =
   | { type: "mute"; muted: boolean }
   | { type: "setControls"; controls: boolean }
   | { type: "setSmartHide"; smartHide: boolean }
+  | { type: "setHotkey"; hotkey: string }
   | { type: "clearHistory" }
   | { type: "setMode"; mode: Mode }
   | { type: "addIdea"; id: string; title?: string }
@@ -222,6 +225,7 @@ const DEFAULTS: Omit<State, "tasks" | "ideas" | "ideaId"> = {
   muted: false,
   controls: true,
   smartHide: true,
+  hotkey: "F8",
   history: [],
   ideaHistory: [],
 };
@@ -306,6 +310,8 @@ function reducer(state: State, action: Action): State {
       return { ...state, controls: action.controls };
     case "setSmartHide":
       return { ...state, smartHide: action.smartHide };
+    case "setHotkey":
+      return { ...state, hotkey: action.hotkey };
     case "clearHistory":
       return { ...state, history: [] };
     case "setMode":
@@ -572,6 +578,7 @@ function load(): State {
           muted: saved.muted ?? DEFAULTS.muted,
           controls: saved.controls ?? DEFAULTS.controls,
           smartHide: saved.smartHide ?? DEFAULTS.smartHide,
+          hotkey: typeof saved.hotkey === "string" && saved.hotkey !== "" ? saved.hotkey : DEFAULTS.hotkey,
           history: Array.isArray(saved.history) ? saved.history : [],
           ideaHistory: Array.isArray(saved.ideaHistory) ? saved.ideaHistory : [],
         };
