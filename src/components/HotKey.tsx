@@ -45,6 +45,7 @@ export function HotKey({ keys, dead, onListen, onPick }: Props) {
       const pressed = pressedKeys(e);
       if ("held" in pressed) {
         setHeld(pressed.held);
+        setSay("");
         return;
       }
       if ("refused" in pressed) {
