@@ -7,6 +7,7 @@ import { LEVELS, ordered, otherObject, readLevel, useStore, useToday, weightOf, 
 import { flyShards } from "./lib/shards";
 import { useDemo, type Ghost } from "./lib/demo";
 import { watchPace } from "./lib/pace";
+import { keysLabel } from "./lib/hotkey";
 import {
   audioState,
   playAdd,
@@ -23,6 +24,7 @@ import { OBJECTS } from "./three/objects";
 import { Board } from "./components/Board";
 import { GhostList } from "./components/GhostList";
 import { HistoryPanel } from "./components/HistoryPanel";
+import { HotKey } from "./components/HotKey";
 import { LevelMeter } from "./components/LevelMeter";
 import { LevelRing } from "./components/LevelRing";
 import { ObjectMenu } from "./components/ObjectMenu";
@@ -113,6 +115,25 @@ export default function App() {
   useEffect(() => {
     if (IN_DESKTOP_APP) void invoke("set_smart_hide", { enabled: state.smartHide }).catch(() => {});
   }, [state.smartHide]);
+
+  // The keys that show and hide the app from anywhere are the desktop side's to
+  // take. Another program may have them already: then they are shown as dead.
+  const [hotkeyDead, setHotkeyDead] = useState(false);
+  const takeHotkey = useCallback(
+    (keys: string) => invoke<void>("set_hotkey", { keys, label: keys === "" ? "" : keysLabel(keys) }),
+    [],
+  );
+  const holdHotkey = useCallback(
+    (keys: string) =>
+      takeHotkey(keys).then(
+        () => setHotkeyDead(false),
+        () => setHotkeyDead(true),
+      ),
+    [takeHotkey],
+  );
+  useEffect(() => {
+    if (IN_DESKTOP_APP) void holdHotkey(state.hotkey);
+  }, [state.hotkey, holdHotkey]);
 
   useEffect(() => {
     const sync = () => setAwake(!document.hidden);
@@ -509,14 +530,25 @@ export default function App() {
               ["M", state.muted ? "sound on" : "sound off"],
               ["Alt 2", "ideas"],
               ["Ctrl Shift Space", "hide these"],
-              // Only the desktop app has the system-wide key.
-              ...(IN_DESKTOP_APP ? [["F8", "show / hide app"]] : []),
             ].map(([key, label]) => (
               <span key={key} className="inline-flex items-center gap-1.5">
                 <kbd>{key}</kbd>
                 {label}
               </span>
             ))}
+            {/* Only the desktop app has keys that work from anywhere. */}
+            {IN_DESKTOP_APP && (
+              <HotKey
+                keys={state.hotkey}
+                dead={hotkeyDead}
+                onListen={(listening) => void (listening ? takeHotkey("").catch(() => {}) : holdHotkey(state.hotkey))}
+                onPick={async (keys) => {
+                  await takeHotkey(keys);
+                  setHotkeyDead(false);
+                  dispatch({ type: "setHotkey", hotkey: keys });
+                }}
+              />
+            )}
           </footer>
         )}
       </main>
