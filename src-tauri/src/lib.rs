@@ -81,6 +81,57 @@ fn set_smart_hide(state: tauri::State<SmartHide>, enabled: bool) {
     state.0.store(enabled, Ordering::Relaxed);
 }
 
+/// The keys that show and hide the window from anywhere, while this app holds
+/// them. Nothing while new keys are being chosen, or when another program has them.
+struct Hotkey(Mutex<Option<Shortcut>>);
+
+/// The page chose the keys, or, with an empty text, wants them let go while new
+/// ones are chosen. Fails when the keys cannot be read or another program
+/// already has them; nothing is held then.
+#[tauri::command]
+fn set_hotkey(
+    app: AppHandle,
+    held: tauri::State<Hotkey>,
+    keys: String,
+    label: String,
+) -> Result<(), String> {
+    let wanted = if keys.is_empty() {
+        None
+    } else {
+        Some(keys.parse::<Shortcut>().map_err(|error| error.to_string())?)
+    };
+    let mut held = held.0.lock().map_err(|error| error.to_string())?;
+    if *held != wanted {
+        let shortcuts = app.global_shortcut();
+        if let Some(old) = held.take() {
+            let _ = shortcuts.unregister(old);
+        }
+        if let Some(new) = wanted {
+            shortcuts.register(new).map_err(|error| error.to_string())?;
+            *held = Some(new);
+        }
+    }
+    // The tray icon says which keys bring the window up.
+    if let Some(tray) = app.tray_by_id("main") {
+        let tip = if label.is_empty() {
+            "Vertex".to_string()
+        } else {
+            format!("Vertex  ({label})")
+        };
+        let _ = tray.set_tooltip(Some(tip));
+    }
+    Ok(())
+}
+
+/// The show/hide keys out of the saved file, which the page writes as one line
+/// of JSON. Only this one value is needed here, before the page has loaded.
+fn saved_hotkey(saved: &str) -> Option<String> {
+    const KEY: &str = "\"hotkey\":\"";
+    let start = saved.find(KEY)? + KEY.len();
+    let end = saved[start..].find('"')?;
+    Some(saved[start..start + end].to_string())
+}
+
 /// The window was minimised, or another window came in front of it: send it to
 /// the tray, exactly as F8 would.
 fn auto_hide(app: &AppHandle) {
@@ -129,9 +180,6 @@ fn toggle(app: &AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // F8 on its own shows and hides the window from anywhere.
-    let hotkey = Shortcut::new(None, Code::F8);
-
     // Starting the app a second time just brings the running one forward. A test
     // run, pointed at its own data folder, is allowed to run beside the real app.
     let mut builder = tauri::Builder::default();
@@ -143,9 +191,11 @@ pub fn run() {
         .manage(AutoHidden(Mutex::new(None)))
         .manage(FocusedSince(Mutex::new(None)))
         .manage(SmartHide(AtomicBool::new(true)))
+        .manage(Hotkey(Mutex::new(None)))
         .manage(storage::SaveLock::default())
         .invoke_handler(tauri::generate_handler![
             set_smart_hide,
+            set_hotkey,
             storage::load_state,
             storage::save_state
         ])
@@ -155,17 +205,29 @@ pub fn run() {
         ))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(move |app, shortcut, event| {
-                    if shortcut == &hotkey && event.state() == ShortcutState::Pressed {
+                // Only one set of keys is ever held: the ones that show and hide the window.
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
                         toggle(app);
                     }
                 })
                 .build(),
         )
-        .setup(move |app| {
-            // If another program already owns the hotkey, keep running without it.
-            if let Err(error) = app.global_shortcut().register(hotkey) {
-                eprintln!("could not register the show/hide hotkey: {error}");
+        .setup(|app| {
+            // The keys the user chose show and hide the window from anywhere; F8
+            // until they choose. If another program already owns them, keep
+            // running without: the page shows that, and offers to pick others.
+            let hotkey = storage::load_state(app.handle().clone())
+                .and_then(|saved| saved_hotkey(&saved))
+                .and_then(|keys| keys.parse::<Shortcut>().ok())
+                .unwrap_or_else(|| Shortcut::new(None, Code::F8));
+            match app.global_shortcut().register(hotkey) {
+                Ok(()) => {
+                    if let Ok(mut held) = app.state::<Hotkey>().0.lock() {
+                        *held = Some(hotkey);
+                    }
+                }
+                Err(error) => eprintln!("could not register the show/hide hotkey: {error}"),
             }
 
             // Vertex is a tray app: one that is not running is one that gets
@@ -201,7 +263,7 @@ pub fn run() {
             let autostart_item = autostart.clone();
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().expect("the app has an icon").clone())
-                .tooltip("Vertex  (F8)")
+                .tooltip("Vertex")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id.as_ref() {
