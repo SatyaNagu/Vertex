@@ -56,7 +56,8 @@ const SPOKEN_FOR = new Set([
   ...["A", "C", "F", "N", "P", "R", "S", "T", "V", "W", "X", "Y", "Z"].flatMap((k) => [`Ctrl+Key${k}`, `Super+Key${k}`]),
 ]);
 
-function heldOf(e: KeyboardEvent): string[] {
+/** Which of Ctrl, Alt, Shift and the Windows key are down during this key event. */
+export function heldKeys(e: KeyboardEvent): string[] {
   return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(
     (name): name is string => name !== false,
   );
@@ -64,7 +65,7 @@ function heldOf(e: KeyboardEvent): string[] {
 
 /** Read one key press. */
 export function pressedKeys(e: KeyboardEvent): Pressed {
-  const held = heldOf(e);
+  const held = heldKeys(e);
   const code = e.code;
   if (/^(Control|Alt|Shift|Meta|OS)(Left|Right)$/.test(code)) return { held };
   if (!LETTER_OR_DIGIT.test(code) && !FUNCTION_KEY.test(code) && !OTHER_KEYS.has(code)) {
